@@ -174,7 +174,7 @@ a.brand { color: inherit; text-decoration: none; }
     </a>
     <nav class="tabs" aria-label="Secções">
       <button type="button" data-view="inicio" aria-selected="true">Início</button>
-      <button type="button" data-view="propor" aria-selected="false">Propor</button>
+      <button type="button" data-view="propor" aria-selected="false" hidden>Propor</button>
       <button type="button" data-view="moderar" aria-selected="false" hidden>Moderar<span class="badge" id="modCount" hidden></span></button>
     </nav>
   </header>
@@ -236,7 +236,7 @@ a.brand { color: inherit; text-decoration: none; }
           <div class="block" id="cautions"></div>
           <div class="block" id="community"></div>
           <button type="button" class="btn ghost" id="btnHome" style="margin-top:10px">Voltar ao início</button>
-          <button type="button" class="btn ghost" id="btnPropose">Propor correção ou nova manobra</button>
+          <button type="button" class="btn ghost" id="btnPropose" hidden>Propor correção ou nova manobra</button>
         </div>
       </div>
 
@@ -288,11 +288,7 @@ a.brand { color: inherit; text-decoration: none; }
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js"></script>
-<script src="claude-shim.js"></script>
+<p style="opacity:.7;font-size:12px;line-height:1.5;text-align:center;padding:16px max(16px,env(safe-area-inset-left,0px)) 28px;margin:0">TruckManeuver é um apoio ao motorista. As plantas são aproximadas, desenhadas a partir de vídeos de satélite, e não foram medidas no local. A decisão final é sempre do motorista, que deve avaliar o espaço e as condições no momento.</p>
 <script>
 /* ===== Simulação do camião articulado + dados dos locais ===== */
 const PI = Math.PI;
@@ -1683,7 +1679,7 @@ function createStage(canvas) {
     try { if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); } catch (e) { /* sem histórico */ }
   }
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
-  addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['inicio', 'locais', 'propor', 'moderar'].includes(v) && v !== st.view) showView(v); });
+  addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['inicio', 'locais'].includes(v) && v !== st.view) showView(v); });
 
   /* ----- pesquisa ----- */
   function entries() {
@@ -1705,7 +1701,7 @@ function createStage(canvas) {
     const none = $('#noResults');
     if (!list.length) {
       none.hidden = false;
-      none.replaceChildren(document.createTextNode('Sem resultados para esta pesquisa. '), h('button', { type: 'button', class: 'btn ghost', style: 'min-height:40px;margin-left:6px', onclick: () => { $('#company').value = st.q; setKind('local'); showView('propor'); } }, 'Propor este local'));
+      none.replaceChildren(document.createTextNode('Sem resultados para esta pesquisa. '), document.createTextNode(''));
     } else none.hidden = true;
     renderHome(list);
   }
@@ -1718,7 +1714,7 @@ function createStage(canvas) {
     const none = $('#homeNone');
     $('#homeH').hidden = !list.length;
     none.hidden = !!list.length;
-    if (!list.length) none.replaceChildren(document.createTextNode('Sem resultados para esta pesquisa. '), h('button', { type: 'button', class: 'btn ghost', style: 'min-height:40px;margin-left:6px', onclick: () => { $('#company').value = st.q; setKind('local'); showView('propor'); } }, 'Propor este local'));
+    if (!list.length) none.replaceChildren(document.createTextNode('Sem resultados para esta pesquisa. '), document.createTextNode(''));
   }
   function pick(e) {
     if (e.type === 'site') { st.siteId = e.id; st.communityId = null; st.manId = null; }
@@ -1927,7 +1923,7 @@ function createStage(canvas) {
   /* ----- arranque ----- */
   renderAll();
   const v0 = location.hash.slice(1);
-  showView(['inicio', 'locais', 'propor'].includes(v0) ? v0 : 'inicio');
+  showView(['inicio', 'locais'].includes(v0) ? v0 : 'inicio');
   initData();
 })();
 
