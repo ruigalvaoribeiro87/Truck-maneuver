@@ -1,0 +1,1934 @@
+<title>TruckManeuver</title>
+<meta name="claude:search" content="TruckManeuver é uma app para motoristas de camião: um menu inicial com uma animação 3D e a pesquisa de lojas por nome ou localidade, com a manobra de entrada, recuo à doca e saída vista por uma câmara tipo drone. Os motoristas podem propor locais e manobras, que ficam pendentes até um moderador aprovar. Exemplos com lojas Intermarché em Portugal.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+/* Conceito: sinalética rodoviária (azul de informação, laranja de obras) sobre cinzentos de asfalto.
+   Layout: palco 3D em cima (esquerda no ecrã largo), passos numerados ao lado. */
+:root {
+  --bg: #E6EBEF; --surface: #F6F8FA; --surface2: #DAE2E8; --ink: #12202B; --muted: #4B5F73; --line: #BFCBD5;
+  --accent: #0B4F9E; --accent-ink: #FFFFFF; --route: #E2560C; --ok: #17704A; --bad: #B3261E;
+  --panel: rgba(246, 248, 250, 0.9);
+  --font-d: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-b: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --s-grass: #B9C99E; --s-road: #66727D; --s-yard: #8A949D; --s-walk: #CBD1D5; --s-island: #9FB582; --s-mark: #F1F3F4;
+  --s-store: #E2DCCD; --s-hvac: #B9BEC4; --s-glass: #7FA8C9; --s-door: #3B4650; --s-fence: #7D868E; --s-tree: #5E8A4A;
+  --s-trunk: #6B5640; --s-house: #D9C7B0; --s-car1: #9AA5AE; --s-car2: #B84A3E; --s-car3: #E8E6E1; --s-car4: #3D5A80; --s-pit: #5B646C; --s-dock: #AEB4B9;
+  --s-cab: #1E5FB4; --s-trailer: #EEF1F3; --s-chassis: #2C353D; --s-wheel: #1B2127;
+  --s-labelbg: rgba(18, 32, 43, 0.8); --s-labelfg: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0D1620; --surface: #15212D; --surface2: #1E2D3C; --ink: #E6EDF3; --muted: #9BB0C3; --line: #2B3C4E;
+    --accent: #6DB0FF; --accent-ink: #08233F; --route: #FF8E45; --ok: #4CC38A; --bad: #FF8A80;
+    --panel: rgba(13, 22, 32, 0.84);
+    --s-grass: #1F3326; --s-road: #2A323B; --s-yard: #38424C; --s-walk: #4D5963; --s-island: #2A4530; --s-mark: #CED5DB;
+    --s-store: #8B8E94; --s-hvac: #5C636B; --s-glass: #3C6585; --s-door: #151B21; --s-fence: #5A646D; --s-tree: #2F5A38;
+    --s-trunk: #4A3B2D; --s-house: #7C6E60; --s-car1: #6A757E; --s-car2: #8C3A31; --s-car3: #A9A8A4; --s-car4: #2D4660; --s-pit: #22292F; --s-dock: #6F777E;
+    --s-cab: #4A93EA; --s-trailer: #C9D1D8; --s-chassis: #1A2026; --s-wheel: #0C1014;
+    --s-labelbg: rgba(230, 237, 243, 0.88); --s-labelfg: #0D1620;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0D1620; --surface: #15212D; --surface2: #1E2D3C; --ink: #E6EDF3; --muted: #9BB0C3; --line: #2B3C4E;
+  --accent: #6DB0FF; --accent-ink: #08233F; --route: #FF8E45; --ok: #4CC38A; --bad: #FF8A80;
+  --panel: rgba(13, 22, 32, 0.84);
+  --s-grass: #1F3326; --s-road: #2A323B; --s-yard: #38424C; --s-walk: #4D5963; --s-island: #2A4530; --s-mark: #CED5DB;
+  --s-store: #8B8E94; --s-hvac: #5C636B; --s-glass: #3C6585; --s-door: #151B21; --s-fence: #5A646D; --s-tree: #2F5A38;
+  --s-trunk: #4A3B2D; --s-house: #7C6E60; --s-car1: #6A757E; --s-car2: #8C3A31; --s-car3: #A9A8A4; --s-car4: #2D4660; --s-pit: #22292F; --s-dock: #6F777E;
+  --s-cab: #4A93EA; --s-trailer: #C9D1D8; --s-chassis: #1A2026; --s-wheel: #0C1014;
+  --s-labelbg: rgba(230, 237, 243, 0.88); --s-labelfg: #0D1620;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--font-b); padding-block: 14px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1040px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-d); font-weight: 700; margin: 0; text-wrap: balance; letter-spacing: 0.005em; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-bottom: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand svg { flex: none; }
+.brand h1 { font-size: 24px; line-height: 1; }
+.brand p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.tabs { display: flex; gap: 4px; background: var(--surface2); padding: 4px; border-radius: 8px; }
+.tabs button { border: 0; background: transparent; padding: 8px 14px; min-height: 40px; border-radius: 6px; font-weight: 600; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+.tabs .badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: var(--route); color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
+
+.search input { width: 100%; min-height: 48px; padding: 0 14px; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 16px; }
+.search input:focus { border-color: var(--accent); outline: none; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 12px; scroll-snap-type: x proximity; }
+.chip { flex: none; scroll-snap-align: start; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); border-radius: 20px; font-weight: 500; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip small { opacity: 0.75; margin-left: 6px; font-size: 12px; }
+.empty { padding: 14px 0; color: var(--muted); }
+
+.site { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+@media (max-width: 820px) { .site { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+.stage { position: relative; aspect-ratio: 4 / 3; max-height: 72vh; width: 100%; border-radius: 10px; overflow: hidden; background: var(--s-grass); border: 1px solid var(--line); }
+@media (max-width: 520px) { .stage { aspect-ratio: 1 / 1; } }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.pill { position: absolute; top: 10px; left: 10px; max-width: calc(100% - 20px); padding: 6px 12px; border-radius: 6px; background: var(--panel); font-family: var(--font-d); font-weight: 700; font-size: 16px; display: flex; gap: 8px; align-items: baseline; }
+.pill span { color: var(--muted); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pill.rev { background: var(--route); color: #fff; }
+.pill.rev span { color: rgba(255, 255, 255, 0.85); }
+.ctl { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--panel); border-radius: 8px; backdrop-filter: blur(6px); }
+.ib { flex: none; width: 44px; height: 44px; border: 0; border-radius: 6px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; }
+.ib.txt { background: var(--surface2); color: var(--ink); width: 48px; font-variant-numeric: tabular-nums; }
+.ctl input[type=range] { flex: 1; min-width: 0; height: 44px; accent-color: var(--route); background: transparent; }
+.seg2 { flex: none; display: flex; background: var(--surface2); border-radius: 6px; padding: 2px; }
+.seg2 button { border: 0; background: transparent; min-height: 40px; padding: 0 10px; border-radius: 5px; font-weight: 600; font-size: 13px; color: var(--muted); }
+.seg2 button[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+@media (max-width: 400px) { .ctl { gap: 6px; } .seg2 button { padding: 0 7px; } .ib.txt { width: 42px; } }
+.hint { margin: 8px 2px 0; font-size: 13px; color: var(--muted); }
+
+.info h2 { font-size: 26px; line-height: 1.1; }
+.addr { margin: 4px 0 0; color: var(--muted); }
+.note { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--surface2); font-size: 13px; color: var(--muted); }
+.mans { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+.man { flex: 1 1 140px; min-height: 52px; text-align: left; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.man b { display: block; font-family: var(--font-d); font-size: 15px; }
+.man span { font-size: 12px; color: var(--muted); }
+.man[aria-selected="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.man[aria-selected="true"] span { color: inherit; opacity: 0.85; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; font-size: 13px; color: var(--muted); align-items: center; }
+.meta b { color: var(--ink); font-weight: 600; }
+.dots { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 4px; }
+.dots i { width: 14px; height: 6px; border-radius: 1px; background: var(--line); }
+.dots i.on { background: var(--route); }
+.steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
+.step { width: 100%; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; text-align: left; padding: 9px 8px; border: 0; border-radius: 8px; background: transparent; min-height: 48px; }
+.step .n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: var(--surface2); color: var(--muted); font-variant-numeric: tabular-nums; }
+.step b { font-family: var(--font-d); font-size: 16px; display: block; }
+.step span.t { display: block; color: var(--muted); font-size: 14px; }
+.step.on { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.step.on .n { background: var(--accent); color: var(--accent-ink); }
+.step.on span.t { color: var(--ink); }
+.block { margin-top: 18px; }
+.block h3 { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.block ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.contrib { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin-top: 8px; font-size: 14px; }
+.contrib small { display: block; color: var(--muted); margin-bottom: 2px; }
+.btn { min-height: 48px; padding: 0 18px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.ghost { background: transparent; color: var(--accent); border: 2px solid var(--accent); }
+.btn.bad { background: transparent; color: var(--bad); border: 2px solid var(--bad); }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.info .btn { margin-top: 18px; width: 100%; }
+
+.panel { max-width: 640px; }
+.panel h2 { font-size: 26px; margin-bottom: 4px; }
+.panel > p { margin: 0 0 14px; color: var(--muted); }
+.field { display: grid; gap: 4px; margin-bottom: 14px; min-width: 0; }
+.field label, .field legend { font-weight: 600; font-size: 14px; }
+.field input[type=text], .field select, .field textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 16px; }
+.field textarea { min-height: 120px; resize: vertical; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); outline: none; }
+fieldset.field { border: 0; padding: 0; margin: 0 0 14px; }
+.radios { display: flex; flex-wrap: wrap; gap: 8px; }
+.radios label { flex: 1 1 200px; display: flex; gap: 8px; align-items: center; min-height: 48px; padding: 0 12px; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); font-weight: 500; }
+.radios input { accent-color: var(--accent); width: 18px; height: 18px; }
+.radios label:has(input:checked) { border-color: var(--accent); }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 520px) { .row2 { grid-template-columns: minmax(0, 1fr); } }
+.help { font-size: 13px; color: var(--muted); margin: 0; }
+.card { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin-bottom: 10px; }
+.card h3 { font-size: 18px; }
+.card .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 4px; background: var(--surface2); color: var(--muted); margin-right: 6px; }
+.card p { margin: 6px 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.card .acts .btn { min-height: 44px; }
+.st-aprovada { color: var(--ok); font-weight: 600; } .st-rejeitada { color: var(--bad); font-weight: 600; }
+
+a.brand { color: inherit; text-decoration: none; }
+.home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: center; padding-top: 6px; }
+@media (max-width: 820px) { .home { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+.home h2 { font-size: clamp(32px, 5.2vw, 50px); line-height: 1.02; }
+.lead { margin: 10px 0 18px; color: var(--muted); font-size: 17px; max-width: 46ch; }
+.plist { display: grid; gap: 8px; margin-top: 12px; }
+.place { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; text-align: left; min-height: 56px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.place:hover { border-color: var(--accent); }
+.place b { font-family: var(--font-d); font-size: 17px; }
+.place span { color: var(--muted); font-size: 13px; }
+.place .go { grid-row: 1 / 3; grid-column: 2; color: var(--accent); font-weight: 700; font-size: 20px; }
+.plist-h { margin: 18px 0 0; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-family: var(--font-d); font-weight: 700; }
+.hero { margin: 0; min-width: 0; }
+.hero .cap { position: absolute; left: 10px; bottom: 10px; padding: 5px 10px; border-radius: 6px; background: var(--panel); font-size: 13px; color: var(--muted); }
+.hero .cap b { color: var(--ink); font-weight: 600; }
+.foot { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+#toast { position: fixed; left: 50%; transform: translate(-50%, 20px); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); max-width: min(92vw, 420px); padding: 12px 16px; border-radius: 8px; background: var(--ink); color: var(--bg); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 20; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#inicio" id="brandHome" aria-label="TruckManeuver, início">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="8" fill="var(--accent)"/><path d="M9 29h22M12 29V15h10v14M22 19h6l3 4v6" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="30" r="2.4" fill="var(--route)"/><circle cx="27" cy="30" r="2.4" fill="var(--route)"/></svg>
+      <div><h1>TruckManeuver</h1><p>Manobras de carga e descarga</p></div>
+    </a>
+    <nav class="tabs" aria-label="Secções">
+      <button type="button" data-view="inicio" aria-selected="true">Início</button>
+      <button type="button" data-view="propor" aria-selected="false">Propor</button>
+      <button type="button" data-view="moderar" aria-selected="false" hidden>Moderar<span class="badge" id="modCount" hidden></span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="v-inicio" aria-label="Início">
+      <div class="home">
+        <div>
+          <h2>Vê a manobra antes de chegares à doca.</h2>
+          <p class="lead">Pesquisa a loja ou a localidade. A animação 3D mostra por onde entrar, onde parar e como recuar.</p>
+          <div class="search">
+            <label class="sr" for="q0">Pesquisar por empresa ou localidade</label>
+            <input id="q0" type="search" placeholder="Loja ou localidade, ex.: Intermarché Leiria" autocomplete="off" enterkeyhint="search">
+          </div>
+          <h3 class="plist-h" id="homeH">Locais disponíveis</h3>
+          <div class="plist" id="homeList"></div>
+          <p class="empty" id="homeNone" hidden></p>
+        </div>
+        <figure class="hero">
+          <div class="stage">
+            <canvas id="heroCv" role="img" aria-label="Animação 3D de um camião a recuar para um cais rebaixado"></canvas>
+            <div class="cap"><b>Exemplo</b> · Intermarché Monte Redondo</div>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="v-locais" aria-label="Locais" hidden>
+      <div class="search">
+        <label class="sr" for="q">Pesquisar por empresa ou localidade</label>
+        <input id="q" type="search" placeholder="Empresa ou localidade, ex.: Intermarché Leiria" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Resultados"></div>
+
+      <div class="site" id="siteView">
+        <div>
+          <div class="stage" id="stageBox">
+            <canvas id="cv" role="img" aria-label="Vista 3D da manobra do camião"></canvas>
+            <div class="pill" id="pill"></div>
+            <div class="ctl">
+              <button type="button" class="ib" id="btnPlay" aria-label="Reproduzir"></button>
+              <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Posição na manobra">
+              <div class="seg2" role="group" aria-label="Câmara">
+                <button type="button" id="mDrone" aria-pressed="true">Drone</button>
+                <button type="button" id="mTop" aria-pressed="false">Cima</button>
+              </div>
+              <button type="button" class="ib txt" id="btnSpeed" aria-label="Velocidade da animação">1×</button>
+            </div>
+          </div>
+          <p class="hint">Arrasta na horizontal para rodar a câmara. Pinça para ampliar.</p>
+        </div>
+        <div class="info">
+          <h2 id="siteName"></h2>
+          <p class="addr" id="siteAddr"></p>
+          <p class="note" id="siteNote">Esquema ilustrativo com a morada real. Os pátios e as trajectórias são exemplos e não foram medidos no local.</p>
+          <div class="mans" id="mans" role="tablist" aria-label="Manobras"></div>
+          <div class="meta" id="meta"></div>
+          <ol class="steps" id="steps"></ol>
+          <div class="block" id="cautions"></div>
+          <div class="block" id="community"></div>
+          <button type="button" class="btn ghost" id="btnHome" style="margin-top:10px">Voltar ao início</button>
+          <button type="button" class="btn ghost" id="btnPropose">Propor correção ou nova manobra</button>
+        </div>
+      </div>
+
+      <div class="panel" id="communityOnly" hidden></div>
+      <p class="empty" id="noResults" hidden></p>
+    </section>
+
+    <section id="v-propor" class="panel" hidden aria-label="Propor">
+      <h2>Propor um local ou uma manobra</h2>
+      <p>As propostas ficam pendentes até um moderador aprovar. Descreve o que fizeste na prática: por onde entras, onde páras, como recuas.</p>
+      <form id="form" novalidate>
+        <fieldset class="field">
+          <legend>O que queres propor?</legend>
+          <div class="radios">
+            <label><input type="radio" name="kind" value="local" checked> Novo local</label>
+            <label><input type="radio" name="kind" value="manobra"> Nova manobra num local existente</label>
+          </div>
+        </fieldset>
+        <div class="field" id="fSite" hidden>
+          <label for="site">Local existente</label>
+          <select id="site" name="site"></select>
+        </div>
+        <div id="fLocal">
+          <div class="field"><label for="company">Empresa ou loja</label><input type="text" id="company" name="company" maxlength="80" placeholder="Ex.: Intermarché Alcobaça" autocomplete="off"></div>
+          <div class="field"><label for="address">Morada ou localidade</label><input type="text" id="address" name="address" maxlength="140" placeholder="Rua, código postal, localidade" autocomplete="off"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="side">Doca</label>
+            <select id="side" name="side"><option>Lado do condutor</option><option>Lado cego</option><option>Em frente, sem recuar</option><option>Não sei</option></select></div>
+          <div class="field"><label for="length">Comprimento do conjunto</label>
+            <select id="length" name="length"><option>Até 12 m</option><option selected>Até 16,5 m</option><option>Até 18,75 m</option></select></div>
+        </div>
+        <div class="field"><label for="notes">Descrição da manobra</label>
+          <textarea id="notes" name="notes" maxlength="1200" placeholder="Ex.: Entro pela rua lateral, sigo até ao fundo e faço o retorno. Páro com a doca à esquerda e recuo pelo lado do condutor."></textarea>
+          <p class="help">Mínimo de 20 caracteres. Não incluas dados pessoais.</p></div>
+        <button type="submit" class="btn" id="btnSend">Enviar para aprovação</button>
+        <p class="help" id="formNote" style="margin-top:10px"></p>
+      </form>
+    </section>
+
+    <section id="v-moderar" class="panel" hidden aria-label="Moderar">
+      <h2>Propostas</h2>
+      <p>Só os moderadores veem esta lista. Aprovar publica a proposta para todos os motoristas.</p>
+      <div id="modList"></div>
+    </section>
+  </main>
+
+  <footer class="foot">As manobras são indicativas. A decisão no local é sempre do motorista, que deve confirmar o espaço, a sinalização e a presença de pessoas antes de avançar ou recuar.</footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="claude-shim.js"></script>
+<script>
+/* ===== Simulação do camião articulado + dados dos locais ===== */
+const PI = Math.PI;
+const LH = 9.0;            // cavilha → centro dos eixos do reboque (m)
+const T_FRONT = 0.9, T_REAR = -12.6;   // extremos do reboque face à cavilha
+const C_FRONT = 3.8, C_REAR = -1.9;    // extremos do tractor face à cavilha
+const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
+const lerpAng = (a, b, t) => a + wrap(b - a) * t;
+const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
+function resample(pts, ds) {
+  const P = [pts[0], ...pts, pts[pts.length - 1]];
+  const dense = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = P[i], p1 = P[i + 1], p2 = P[i + 2], p3 = P[i + 3];
+    for (let k = 0; k < 20; k++) {
+      const t = k / 20, t2 = t * t, t3 = t2 * t;
+      dense.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t +
+        (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 +
+        (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+    }
+  }
+  dense.push(pts[pts.length - 1].slice());
+  const cum = [0];
+  for (let i = 1; i < dense.length; i++)
+    cum.push(cum[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]));
+  const total = cum[cum.length - 1], n = Math.max(2, Math.round(total / ds));
+  const out = []; let j = 0;
+  for (let i = 0; i <= n; i++) {
+    const d = total * i / n;
+    while (j < cum.length - 2 && cum[j + 1] < d) j++;
+    const seg = cum[j + 1] - cum[j] || 1, f = (d - cum[j]) / seg;
+    out.push([dense[j][0] + (dense[j + 1][0] - dense[j][0]) * f, dense[j][1] + (dense[j + 1][1] - dense[j][1]) * f]);
+  }
+  return { pts: out, len: total, ds: total / n };
+}
+
+/* Secções para a frente: o caminho é o da cavilha (cabine à frente, reboque a seguir).
+   Secções em marcha-atrás: o caminho é o do centro dos eixos do reboque (a traseira
+   guia, a cabine segue). A primeira ponta de cada secção é recalculada a partir do
+   estado em que a anterior terminou. */
+function simulate(sections, start) {
+  let st = { x: start.x, y: start.y, thC: start.thC, thT: start.thT ?? start.thC };
+  const F = [], marks = [], secs = [];
+  let s = 0;
+  sections.forEach((sec, si) => {
+    const ctrl = sec.pts.map(p => p.slice());
+    ctrl[0] = sec.rev ? [st.x - LH * Math.cos(st.thT), st.y - LH * Math.sin(st.thT)] : [st.x, st.y];
+    const rs = resample(ctrl, 0.4), R = rs.pts, n = R.length;
+    const tang = i => {
+      const a = R[Math.max(0, i - 1)], b = R[Math.min(n - 1, i + 1)];
+      return Math.atan2(b[1] - a[1], b[0] - a[0]);
+    };
+    const thC0 = st.thC, thT0 = st.thT;
+    let thC = thC0, thT = thT0;
+    const sf = [];
+    for (let i = 0; i < n; i++) {
+      const d = i * rs.ds, w = smooth(d / 6), a = tang(i);
+      if (!sec.rev) {
+        thC = lerpAng(thC0, a, w);
+        if (i > 0) thT = wrap(thT + (rs.ds / LH) * Math.sin(wrap(thC - thT)));
+        sf.push({ x: R[i][0], y: R[i][1], thC, thT, rev: 0, s: s + d });
+      } else {
+        thT = lerpAng(thT0, a + PI, w);
+        sf.push({ x: R[i][0] + LH * Math.cos(thT), y: R[i][1] + LH * Math.sin(thT), thC: thC0, thT, rev: 1, s: s + d });
+      }
+    }
+    if (sec.rev) {
+      for (let i = 0; i < n; i++) {
+        const a = sf[Math.max(0, i - 1)], b = sf[Math.min(n - 1, i + 1)];
+        sf[i].thC = lerpAng(thC0, Math.atan2(b.y - a.y, b.x - a.x) + PI, smooth(i * rs.ds / 6));
+      }
+    }
+    secs.push({ s0: s, len: rs.len });
+    F.push(...(si > 0 ? sf.slice(1) : sf));
+    const last = sf[sf.length - 1];
+    st = { x: last.x, y: last.y, thC: last.thC, thT: last.thT };
+    s += rs.len;
+    marks.push({ s, hold: sec.hold ?? 0, rev: sec.rev ? 1 : 0, next: si < sections.length - 1 ? sections[si + 1].rev : null });
+  });
+  return { frames: F, total: s, marks, secs };
+}
+
+function poseAt(sim, s) {
+  const F = sim.frames;
+  s = Math.max(0, Math.min(sim.total, s));
+  let lo = 0, hi = F.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (F[m].s <= s) lo = m; else hi = m; }
+  const a = F[lo], b = F[hi], f = b.s > a.s ? Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s))) : 0;
+  return {
+    x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f,
+    thC: lerpAng(a.thC, b.thC, f), thT: lerpAng(a.thT, b.thT, f),
+    rev: f < 0.5 ? a.rev : b.rev
+  };
+}
+
+/* ===== Cena (coordenadas em metros; x = este, y = norte) ===== */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const inRect = (x, y, r, m = 0) => x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m;
+
+const ASPHALT = [[-120, -12, 200, 0], [-22, 0, 30, 76], [30, 2.5, 96, 34], [70, 0, 84, 2.5]];
+const BUILDING = [30, 34, 96, 64];
+
+function buildScene(seed, k) {
+  const rnd = mulberry32(seed);
+  const polys = [
+    { k: 'road', pts: rect(-120, -12, 200, 0) },
+    { k: 'walk', pts: rect(-120, 0, 200, 2.5) },
+    { k: 'yard', pts: rect(-22, 2.5, 30, 76) },
+    { k: 'yard', pts: rect(-22, 0, 2, 2.5) },
+    { k: 'yard', pts: rect(30, 2.5, 96, 34) },
+    { k: 'yard', pts: rect(70, 0, 84, 2.5) },
+    { k: 'island', pts: rect(27, 6, 32, 32) }
+  ];
+  const lines = [{ k: 'dash', pts: [[-120, -6], [200, -6]] }];
+  const boxes = [];
+  for (const y0 of [3.2, 14.2, 19.2]) {
+    for (let x = 34; x <= 92; x += 3.2) {
+      lines.push({ k: 'stall', pts: [[x, y0], [x, y0 + 4.6]] });
+      if (x < 92 && rnd() < 0.42) boxes.push({ k: 'car', x: x + 0.7, y: y0 + 0.1, w: 1.8, d: 4.4, h: 1.5, c: Math.floor(rnd() * 4) });
+    }
+  }
+  boxes.push({ k: 'store', x: 30, y: 34, w: 66, d: 30, h: 7.5 });
+  boxes.push({ k: 'hvac', x: 50, y: 44, w: 8, d: 5, h: 1.6, z0: 7.5 });
+  boxes.push({ k: 'glass', x: 52, y: 33.6, w: 22, d: 0.4, h: 3.4 });
+  boxes.push({ k: 'door', x: 29.55, y: 46.5, w: 0.45, d: 7, h: 3.4 });
+  boxes.push({ k: 'door', x: 29.55, y: 56.5, w: 0.45, d: 5, h: 3.4 });
+  boxes.push({ k: 'fence', x: -22, y: 76, w: 52.3, d: 0.3, h: 2 });
+  boxes.push({ k: 'fence', x: -22.3, y: 2.5, w: 0.3, d: 73.5, h: 2 });
+  // casas do outro lado da rua
+  let hx = -90;
+  while (hx < 170) {
+    const w = 14 + rnd() * 16;
+    boxes.push({ k: 'house', x: hx, y: -34 - rnd() * 6, w, d: 12 + rnd() * 6, h: 6 + rnd() * 4, c: Math.floor(rnd() * 3) });
+    hx += w + 6 + rnd() * 10;
+  }
+  // árvores em relva
+  let tries = 0, trees = 0;
+  while (trees < 16 && tries++ < 500) {
+    const x = -70 + rnd() * 200, y = 4 + rnd() * 100;
+    if (ASPHALT.some(r => inRect(x, y, r, 4)) || inRect(x, y, BUILDING, 5)) continue;
+    boxes.push({ k: 'tree', x: x - 1.6, y: y - 1.6, w: 3.2 + rnd() * 1.4, d: 3.2 + rnd() * 1.4, h: 4 + rnd() * 3, z0: 1.2 });
+    boxes.push({ k: 'trunk', x: x - 0.25, y: y - 0.25, w: 0.5, d: 0.5, h: 1.2 });
+    trees++;
+  }
+  for (const [x, y] of [[29.5, 10], [29.5, 20], [29.5, 29]]) {
+    boxes.push({ k: 'tree', x: x - 1.2, y: y - 1.2, w: 2.4, d: 2.4, h: 4, z0: 1.2 });
+    boxes.push({ k: 'trunk', x: x - 0.2, y: y - 0.2, w: 0.4, d: 0.4, h: 1.2 });
+  }
+  const labels = [
+    { x: 70, y: -6, z: 0.4, t: 'Rua' },
+    { x: -10, y: 5, z: 0.4, t: 'Entrada de serviço' },
+    { x: 30, y: 50, z: 4.6, t: 'Doca' },
+    { x: 62, y: 18, z: 0.4, t: 'Parque de clientes' }
+  ];
+  return rotateScene({ polys, lines, boxes, labels }, k);
+}
+
+function rotPt(p, k) {
+  const [x, y] = p;
+  return [[x, y], [-y, x], [-x, -y], [y, -x]][k & 3];
+}
+function rotateScene(sc, k) {
+  if (!k) return finishScene(sc);
+  const polys = sc.polys.map(p => ({ ...p, pts: p.pts.map(q => rotPt(q, k)) }));
+  const lines = sc.lines.map(p => ({ ...p, pts: p.pts.map(q => rotPt(q, k)) }));
+  const boxes = sc.boxes.map(b => {
+    const a = rotPt([b.x, b.y], k), c = rotPt([b.x + b.w, b.y + b.d], k);
+    return { ...b, x: Math.min(a[0], c[0]), y: Math.min(a[1], c[1]), w: Math.abs(a[0] - c[0]), d: Math.abs(a[1] - c[1]) };
+  });
+  const labels = sc.labels.map(l => { const q = rotPt([l.x, l.y], k); return { ...l, x: q[0], y: q[1] }; });
+  return finishScene({ polys, lines, boxes, labels });
+}
+function finishScene(sc) { return sc; }
+
+/* ===== Manobras (em coordenadas da cena sem rotação) ===== */
+const ENTRY = [[46, -3], [20, -3], [2, -3], [-2.59, -2.09], [-6.49, 0.51], [-9.09, 4.41], [-10, 9]];
+const MAN = {
+  A: {
+    id: 'A', name: 'Doca do lado do condutor', tag: 'Recomendada', side: 'Lado do condutor', diff: 2,
+    start: { x: 46, y: -3, thC: PI },
+    sections: [
+      { rev: false, hold: 1.8, pts: [...ENTRY, [-10, 20], [-10, 40], [-10, 56], [-6.4, 64.6], [2.2, 68.2], [10.8, 64.6], [14.4, 56], [14.4, 45], [14.4, 36], [14.4, 29]] },
+      { rev: true, hold: 2.6, pts: [[14.4, 38], [14.4, 40], [15.16, 43.83], [17.33, 47.07], [20.57, 49.24], [24.4, 50], [26.4, 50]] }
+    ],
+    steps: [
+      { sec: 0, f: 0, title: 'Entrada', text: 'Aproxima-te pela faixa da direita e entra à direita no acesso de serviço. Abre bem a curva para o reboque não subir o passeio.' },
+      { sec: 0, f: 0.42, title: 'Pátio', text: 'Segue pelo lado de fora do pátio, longe da fachada, até ao fundo.' },
+      { sec: 0, f: 0.68, title: 'Retorno', text: 'Faz o retorno em curva larga e volta no sentido da doca, com o edifício do teu lado esquerdo.' },
+      { sec: 0, f: 1, title: 'Posição', text: 'Pára depois de passares a doca, com a traseira do reboque ainda a uns 8 m da porta. Liga os quatro piscas.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás', text: 'Recua devagar. Usa o espelho do lado do condutor para ver a traseira do reboque a aproximar-se da doca.' },
+      { sec: 1, f: 0.6, title: 'Alinhar', text: 'Quando o reboque estiver quase de frente para a porta, endireita o tractor e corrige com pequenos movimentos do volante.' },
+      { sec: 1, f: 1, title: 'Encostar', text: 'Pára com a traseira junto à doca. Trava, desliga e só abre as portas depois de calçares o veículo.' }
+    ],
+    cautions: ['Antes de recuar, sai e confirma a zona à pé.', 'Peões e clientes podem cruzar o pátio: avança a passo.', 'A cabine fica a cerca de 3 m da vedação do fundo no retorno.']
+  },
+  C: {
+    id: 'C', name: 'Doca do lado cego', tag: 'Alternativa', side: 'Lado cego', diff: 3,
+    start: { x: 46, y: -3, thC: PI },
+    sections: [
+      { rev: false, hold: 1.8, pts: [...ENTRY, [-10, 16], [-6, 22], [2, 27], [10, 32], [14.4, 40], [14.4, 52], [14.4, 62], [14.4, 69]] },
+      { rev: true, hold: 2.6, pts: [[14.4, 60], [14.4, 58], [15.16, 56.17], [17.33, 52.93], [20.57, 50.76], [24.4, 50], [26.4, 50]] }
+    ],
+    steps: [
+      { sec: 0, f: 0, title: 'Entrada', text: 'Aproxima-te pela faixa da direita e entra à direita no acesso de serviço. Abre bem a curva para o reboque não subir o passeio.' },
+      { sec: 0, f: 0.4, title: 'Mudar de faixa', text: 'Já dentro, desloca-te para a faixa junto ao edifício, com a doca à tua direita.' },
+      { sec: 0, f: 1, title: 'Posição', text: 'Passa a doca e pára, deixando cerca de 3 m de folga até à vedação do fundo.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás', text: 'A doca fica do lado direito, sem vista directa. Confirma o espaço à pé e, se puderes, pede a alguém que te guie.' },
+      { sec: 1, f: 0.55, title: 'Alinhar', text: 'Recua devagar com o espelho direito. Se perderes a referência, pára e volta a avançar em vez de forçar a curva.' },
+      { sec: 1, f: 1, title: 'Encostar', text: 'Pára com a traseira junto à doca. Trava, desliga e só abre as portas depois de calçares o veículo.' }
+    ],
+    cautions: ['Sem vista directa para a doca: não recues às cegas.', 'Pouca folga à frente da cabine no fundo do pátio.', 'Prefere a manobra do lado do condutor sempre que o pátio o permita.']
+  },
+  B: {
+    id: 'B', name: 'Saída da doca', tag: 'Saída', side: 'Em frente', diff: 1,
+    start: { x: 17.4, y: 50, thC: PI, thT: PI },
+    sections: [
+      { rev: false, hold: 0, pts: [[17.4, 50], [8, 50], [2, 50], [-6.49, 46.49], [-10, 38], [-10, 28], [-10, 9], [-13.51, 0.51], [-22, -3], [-50, -3]] }
+    ],
+    steps: [
+      { sec: 0, f: 0, title: 'Sair da doca', text: 'Fecha as portas do reboque, confirma que a rampa está livre e avança em linha recta.' },
+      { sec: 0, f: 0.17, title: 'Curva à esquerda', text: 'Roda para a esquerda e abre a curva para o reboque não tocar no edifício.' },
+      { sec: 0, f: 0.5, title: 'Acesso de serviço', text: 'Segue pelo pátio até à saída, ao longo da vedação.' },
+      { sec: 0, f: 0.78, title: 'Saída para a rua', text: 'Pára e cede a passagem. Vira à direita para a faixa da direita, com raio largo.' }
+    ],
+    cautions: ['Confirma que ninguém ficou atrás ou ao lado do reboque.', 'Cede a passagem antes de entrar na rua.']
+  }
+};
+
+const SITES = [
+  {
+    id: 'benedita', custom: 'benedita', note: 'Percurso desenhado a partir do teu vídeo de satélite. A planta é aproximada e não foi medida no local.', name: 'Intermarché Benedita', town: 'Benedita, Alcobaça',
+    address: 'Rua Rei Memória, Casal Leirião, 2475-022 Benedita', seed: 11, rot: 0, mans: ['A', 'C', 'B']
+  },
+  {
+    id: 'portodemos', custom: 'portodemos', note: 'Percurso desenhado a partir do teu vídeo de satélite. A planta é aproximada e não foi medida no local.', name: 'Intermarché Porto de Mós', town: 'Porto de Mós',
+    address: 'Av. de São Pedro, 2480-303 Porto de Mós', seed: 23, rot: 2, mans: ['A', 'B']
+  },
+  {
+    id: 'monteredondo', custom: 'monteredondo', note: 'Percurso e cais desenhados a partir do teu vídeo de satélite. A planta é aproximada e não foi medida no local.', name: 'Intermarché Monte Redondo', town: 'Monte Redondo, Leiria',
+    address: 'Monte Redondo, Leiria (morada exacta por confirmar)', seed: 37, rot: 1, mans: ['A']
+  },
+  {
+    id: 'azambuja', custom: 'azambuja', note: 'Percurso desenhado a partir do teu vídeo de satélite. A planta é aproximada e não foi medida no local.', name: 'Intermarché Azambuja', town: 'Azambuja',
+    address: 'R. da EPAC, Azambuja (morada exacta por confirmar)', seed: 41, rot: 0, mans: ['A']
+  },
+  {
+    id: 'olhalvas', custom: 'olhalvas', note: 'Percurso desenhado a partir do teu vídeo de satélite. A planta é aproximada e não foi medida no local.', name: 'Intermarché Leiria Olhalvas', town: 'Leiria, Olhalvas',
+    address: 'Rua das Olhalvas, Leiria', seed: 43, rot: 0, mans: ['A', 'B']
+  },
+  {
+    id: 'gandara', custom: 'gandara', note: 'Percurso desenhado a partir do teu vídeo de satélite. A planta é aproximada e não foi medida no local.', name: 'Intermarché Leiria Gândara', town: 'Leiria, Gândara dos Olivais',
+    address: 'Gândara dos Olivais, Leiria', seed: 47, rot: 0, mans: ['A', 'B']
+  },
+  {
+    id: 'alcanena', custom: 'alcanena', note: 'Percurso desenhado a partir dos teus vídeos de satélite. A planta é aproximada e não foi medida no local.', name: 'Intermarché Alcanena', town: 'Alcanena',
+    address: 'R. da Liberdade, Alcanena', seed: 53, rot: 0, mans: ['A', 'B']
+  },
+  {
+    id: 'minde', custom: 'minde', note: 'Percurso desenhado a partir dos teus vídeos de satélite. A planta é aproximada e não foi medida no local.', name: 'Intermarché Minde', town: 'Minde, Alcanena',
+    address: 'N243, Minde', seed: 59, rot: 0, mans: ['A', 'B', 'C']
+  }
+];
+
+function rotMan(m, k) {
+  const ang = k * PI / 2;
+  const rp = p => rotPt(p, k);
+  return {
+    ...m,
+    start: { ...m.start, ...(() => { const q = rp([m.start.x, m.start.y]); return { x: q[0], y: q[1]}; })(), thC: wrap(m.start.thC + ang), thT: m.start.thT !== undefined ? wrap(m.start.thT + ang) : undefined },
+    sections: m.sections.map(s => ({ ...s, pts: s.pts.map(rp) }))
+  };
+}
+
+function buildSite(def) {
+  if (def.custom === 'benedita') return buildBeneditaSite(def);
+  if (def.custom === 'portodemos') return buildPortoSite(def);
+  if (def.custom === 'monteredondo') return buildMonteSite(def);
+  if (def.custom === 'azambuja') return buildAzamSite(def);
+  if (def.custom === 'olhalvas') return buildOlhSite(def);
+  if (def.custom === 'gandara') return buildGandSite(def);
+  if (def.custom === 'alcanena') return buildAlcSite(def);
+  if (def.custom === 'minde') return buildMindSite(def);
+  const scene = buildScene(def.seed, def.rot);
+  const mans = def.mans.map(id => {
+    const m = rotMan(MAN[id], def.rot);
+    const sim = simulate(m.sections, m.start);
+    const steps = m.steps.map(st => {
+      const sc = sim.secs[st.sec];
+      return { ...st, s: sc.s0 + st.f * sc.len + (st.f === 0 && st.sec > 0 ? 0.05 : 0) };
+    });
+    return { ...m, sim, steps };
+  });
+  return { ...def, scene, mans };
+}
+
+
+/* ===== Intermarché Benedita: planta aproximada traçada a partir do vídeo do motorista =====
+   Coordenadas do vídeo em píxeis (cx, cy); 1 px ≈ 0,2 m; origem no centro da rotunda; y para cima. */
+const PXM = 0.2;
+let PX_O = [775, 270];
+const bp = ([cx, cy]) => [(cx - PX_O[0]) * PXM, (PX_O[1] - cy) * PXM];
+const bpts = a => a.map(bp);
+function bStrip(line, wpx) {
+  const L = [], R = [];
+  for (let i = 0; i < line.length; i++) {
+    const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * wpx / 2, ny = dx / l * wpx / 2;
+    L.push([line[i][0] + nx, line[i][1] + ny]); R.push([line[i][0] - nx, line[i][1] - ny]);
+  }
+  return bpts([...L, ...R.reverse()]);
+}
+function bCircle(cx, cy, r, n = 48) {
+  const out = [];
+  for (let i = 0; i < n; i++) { const a = 2 * PI * i / n; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+  return bpts(out);
+}
+function bBox(k, x0, y0, x1, y1, h, extra) {
+  const [X0, Ya] = bp([x0, y1]), [X1, Yb] = bp([x1, y0]);
+  return { k, x: X0, y: Ya, w: X1 - X0, d: Yb - Ya, h, ...(extra || {}) };
+}
+const bRect = (x0, y0, x1, y1) => bpts([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+
+function beneditaScene() {
+  const southArm = [[772, 360], [800, 440], [850, 560], [905, 700], [990, 1000], [1030, 1200]];
+  const northArm = [[775, 180], [752, 110], [736, 0], [724, -150], [714, -400]];
+  const eastArm = [[865, 272], [1000, 285], [1200, 300]];
+  const polys = [
+    { k: 'road', pts: bStrip(southArm, 66) }, { k: 'road', pts: bStrip(northArm, 76) }, { k: 'road', pts: bStrip(eastArm, 52) },
+    { k: 'road', pts: bCircle(775, 270, 106) }, { k: 'road', pts: bpts([[690, 120], [790, 120], [790, 200], [690, 200]]) }, { k: 'road', pts: bpts([[735, 320], [885, 320], [885, 470], [772, 470]]) },
+    { k: 'yard', pts: bRect(420, 100, 690, 262) }, { k: 'yard', pts: bRect(395, 250, 700, 470) },
+    { k: 'yard', pts: bRect(180, 440, 700, 548) }, { k: 'yard', pts: bRect(840, 400, 1100, 720) },
+    { k: 'island', pts: bCircle(775, 270, 44) }
+  ];
+  const lines = [
+    { k: 'dash', pts: bpts(southArm.slice(0, 5)) }, { k: 'dash', pts: bpts(northArm) }
+  ];
+  const boxes = [
+    bBox('store', 40, 245, 340, 465, 8), bBox('store', 320, 238, 420, 335, 7), bBox('store', 45, 470, 180, 535, 5),
+    bBox('door', 177, 482, 181, 520, 3.4),
+    bBox('redroof', 440, 100, 625, 165, 6), bBox('redroof', 480, 175, 620, 255, 6),
+    bBox('redroof', 652, 390, 700, 420, 3),
+    bBox('canopy', 556, 410, 630, 416, 0.5, { z0: 4.4 }), bBox('canopy', 556, 492, 630, 498, 0.5, { z0: 4.4 }),
+    bBox('canopy', 556, 410, 562, 498, 0.5, { z0: 4.4 }), bBox('canopy', 624, 410, 630, 498, 0.5, { z0: 4.4 }),
+    bBox('canopy', 556, 410, 560, 414, 4.4), bBox('canopy', 626, 410, 630, 414, 4.4), bBox('canopy', 556, 494, 560, 498, 4.4), bBox('canopy', 626, 494, 630, 498, 4.4),
+    bBox('hvac', 574, 435, 620, 443, 1.0), bBox('hvac', 574, 463, 620, 471, 1.0),
+    ...[575, 592, 609].flatMap(x => [bBox('door', x, 436, x + 5, 442, 1.9), bBox('door', x, 464, x + 5, 470, 1.9)]),
+    bBox('house', 640, 655, 750, 745, 6, { c: 1 }), bBox('house', 700, 790, 880, 960, 7, { c: 0 }), bBox('house', 500, 668, 630, 702, 4, { c: 2 }),
+    bBox('tree', 540, -40, 600, 20, 6, { z0: 1.2 }), bBox('tree', 330, 640, 380, 690, 5, { z0: 1.2 }), bBox('tree', 200, 120, 250, 170, 6, { z0: 1.2 })
+  ];
+  for (const [x, y] of [[285, 498], [352, 498], [420, 500], [236, 516]]) boxes.push(bBox('car', x, y, x + 22, y + 9, 1.5, { c: Math.floor(x) % 4 }));
+  for (let i = 0; i < 9; i++) boxes.push(bBox('car', 862 + (i % 3) * 56, 430 + Math.floor(i / 3) * 60, 884 + (i % 3) * 56, 439 + Math.floor(i / 3) * 60, 1.5, { c: i % 4 }));
+  const L = (x, y, z, t) => ({ x: bp([x, y])[0], y: bp([x, y])[1], z, t });
+  const labels = [L(775, 270, 1.5, 'Rotunda'), L(300, 365, 9, 'Intermarché'), L(110, 500, 5.4, 'Doca'), L(593, 396, 5.2, 'Bombas'), L(920, 520, 0.5, 'N8-6')];
+  return { polys, lines, boxes, labels };
+}
+
+const BEN_FWD = [[925, 760], [890, 650], [850, 548], [812, 470], [790, 410], [796, 378], [830, 354], [858, 320], [866, 278], [850, 228], [812, 195], [770, 184], [726, 200], [696, 238], [676, 268], [630, 270], [560, 270], [514, 278], [482, 304], [464, 346], [458, 392], [466, 430], [488, 447], [528, 453], [600, 453], [662, 453]];
+const BEN_REV = [[0, 0], [560, 453], [520, 453], [490, 453], [462, 458], [436, 470], [405, 480], [370, 483], [330, 484], [290, 485], [250, 487], [226, 490], [206, 490]];
+
+function beneditaMan() {
+  const fwd = bpts(BEN_FWD), rev = bpts(BEN_REV);
+  const a = fwd[0], b = fwd[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'V', name: 'Entrada pelo sul', tag: 'Opção 1', unload: 'Plataforma do reboque', side: 'Lado do condutor', diff: 3,
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [{ rev: false, hold: 1.8, pts: fwd }, { rev: true, hold: 2.8, pts: rev }],
+    steps: [
+      { sec: 0, f: 0, title: 'Aproximação', text: 'Segue pela N8-6 em direção à rotunda do Intermarché, na faixa da direita.' },
+      { sec: 0, f: 0.3, title: 'Rotunda', text: 'Entra na rotunda e contorna-a quase por inteiro, sem cortar a curva, até à saída para o parque do Intermarché.' },
+      { sec: 0, f: 0.5, title: 'Entrada no parque', text: 'Entra no parque e segue em frente pelo lado norte, com os edifícios vermelhos à direita.' },
+      { sec: 0, f: 0.7, title: 'Curva à esquerda', text: 'Vira à esquerda, desce junto ao edifício principal e volta a virar à esquerda para o corredor sul.' },
+      { sec: 0, f: 1, title: 'Posição', text: 'Segue pelo corredor e entra nas bombas pela via de abastecimento do meio, com o conjunto direito. O edifício fica do teu lado esquerdo.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás', text: 'Recua da via do meio e segue pelo corredor para a ponta oeste do edifício. Usa o espelho esquerdo e vai-te mantendo junto ao edifício.' },
+      { sec: 1, f: 0.75, title: 'Encostar', text: 'Abranda e alinha o reboque com a doca. Pára com a traseira junto à porta, trava e calça o veículo.' }
+    ],
+    cautions: ['Há carros estacionados no lado sul do corredor: recua devagar e confirma o espaço.', 'Percurso de recuo longo (cerca de 80 m): se perderes a referência, pára e avança para voltar a alinhar.', 'Bombas de combustível com três vias: podem estar clientes e carros a abastecer. Confirma que a via está livre antes de entrar.', 'Sai e confirma a doca e a zona livre à pé antes de recuar.']
+  };
+}
+
+const BEN2 = {
+  f0: [[706, -250], [710, -120], [718, 0], [730, 110], [738, 170], [722, 212], [698, 246], [672, 265], [630, 270], [560, 270], [514, 278], [482, 304], [464, 346], [458, 392], [462, 414], [457, 441], [441.5, 463.5], [419, 478.7], [392, 484], [340, 484], [290, 484], [240, 484]],
+  r1: [[0, 0], [330, 486], [420, 485], [500, 484], [560, 484], [612, 484]],
+  f2: [[0, 0], [530, 484], [495, 474], [466, 448], [450, 412], [454, 372], [476, 340], [515, 319], [570, 312], [630, 312], [655, 312]],
+  r3: [[0, 0], [565, 314], [520, 320], [485, 336], [462, 362], [456, 396], [458, 424], [453, 447], [440, 466], [421, 479], [398, 484], [340, 485], [280, 486], [240, 488], [206, 488]]
+};
+function beneditaMan2() {
+  const f0 = bpts(BEN2.f0), a = f0[0], b = f0[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'W', name: 'Entrada pelo norte', tag: 'Opção 2', unload: 'Plataforma do reboque', side: 'Frente e depois recuo', diff: 3,
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [
+      { rev: false, hold: 2.0, pts: f0 },
+      { rev: true, hold: 1.6, pts: bpts(BEN2.r1) },
+      { rev: false, hold: 1.8, pts: bpts(BEN2.f2) },
+      { rev: true, hold: 2.8, pts: bpts(BEN2.r3) }
+    ],
+    steps: [
+      { sec: 0, f: 0, title: 'Aproximação', text: 'Vem pela N8-6, pelo lado norte, em direção à rotunda do Intermarché.' },
+      { sec: 0, f: 0.3, title: 'Entrada no parque', text: 'Na rotunda, sai logo na primeira saída, à direita, para o parque do Intermarché.' },
+      { sec: 0, f: 0.55, title: 'Descer o parque', text: 'Segue pelo lado norte do parque e desce pelo lado oeste, com o edifício à direita.' },
+      { sec: 0, f: 1, title: 'Até à descarga', text: 'Vira para oeste no corredor sul e avança de frente até à zona de descarga, na ponta oeste do edifício.' },
+      { sec: 1, f: 0, title: 'Recuo às bombas', text: 'Recua pelo corredor, para leste, e entra de marcha-atrás na via de abastecimento mais junto ao limite do fundo do terreno. Vai devagar por causa dos carros estacionados.' },
+      { sec: 2, f: 0, title: 'Retorno', text: 'Sai da via, avança e faz o retorno pela direita no espaço aberto do parque, para ficares virado para a rotunda.' },
+      { sec: 2, f: 0.7, title: 'Em frente', text: 'Segue em frente, paralelo às bombas, até junto da rotunda e pára.' },
+      { sec: 3, f: 0, title: 'Marcha-atrás', text: 'Recua pelo mesmo caminho: para oeste, depois para sul ao longo do lado oeste e, por fim, para oeste pelo corredor sul.' },
+      { sec: 3, f: 0.82, title: 'Encostar', text: 'Abranda e alinha o reboque com a doca. Pára com a traseira junto à porta, trava e calça o veículo.' }
+    ],
+    cautions: ['Duas marchas-atrás, a segunda com cerca de 150 m e duas curvas: pára e avança sempre que perderes a referência.', 'Há carros estacionados no lado sul do corredor.', 'Bombas de combustível com três vias: podem estar clientes e carros a abastecer. Confirma que a via está livre antes de entrar.', 'Sai e confirma a doca e a zona livre à pé antes de recuar.']
+  };
+}
+
+function buildBeneditaSite(def) {
+  PX_O = [775, 270];
+  const mans = [beneditaMan(), beneditaMan2()].map(m => {
+    const sim = simulate(m.sections, m.start);
+    const steps = m.steps.map(st => { const sc = sim.secs[st.sec]; return { ...st, s: sc.s0 + st.f * sc.len + (st.f === 0 && st.sec > 0 ? 0.05 : 0) }; });
+    return { ...m, sim, steps };
+  });
+  return { ...def, scene: beneditaScene(), mans };
+}
+
+/* ===== Intermarché Porto de Mós: planta aproximada traçada a partir do vídeo do motorista =====
+   Píxeis do vídeo (cx, cy), 1 px ≈ 0,2 m; origem em (640, 1000). */
+function portoScene() {
+  PX_O = [640, 1000];
+  const R = (k, pts, w) => ({ k, pts: bStrip(pts, w) });
+  const polys = [
+    R('road', [[-100, 990], [60, 915], [250, 850], [420, 805], [600, 775], [700, 765]], 48),
+    R('road', [[815, 700], [808, 500], [795, 200]], 44), R('road', [[880, 752], [1100, 745]], 40),
+    R('road', [[822, 800], [830, 950], [838, 1100], [846, 1212]], 52), R('road', [[846, 1210], [900, 1290], [990, 1380], [1100, 1470], [1200, 1560]], 52),
+    R('road', [[100, 1255], [300, 1260], [500, 1265], [700, 1240], [846, 1212]], 44), R('road', [[150, 880], [155, 1100], [165, 1400]], 40),
+    { k: 'road', pts: bCircle(815, 755, 68) }, { k: 'road', pts: bpts([[690, 740], [770, 740], [770, 800], [690, 800]]) }, { k: 'road', pts: bRect(770, 1190, 910, 1285) }, { k: 'road', pts: bRect(690, 1210, 860, 1265) }, { k: 'road', pts: bpts([[762, 785], [862, 785], [862, 890], [786, 890]]) },
+    { k: 'yard', pts: bpts([[495, 880], [790, 880], [790, 1215], [740, 1238], [560, 1254], [495, 1234]]) },
+    { k: 'yard', pts: bRect(300, 815, 740, 905) }, { k: 'yard', pts: bRect(190, 893, 500, 945) },
+    { k: 'island', pts: bCircle(815, 755, 30) }
+  ];
+  const lines = [{ k: 'dash', pts: bpts([[822, 820], [830, 950], [838, 1100], [846, 1200]]) }, { k: 'dash', pts: bpts([[846, 1215], [900, 1290], [990, 1380], [1100, 1470]]) }];
+  const boxes = [
+    bBox('store', 185, 945, 495, 1225, 8), bBox('redroof', 895, 870, 1050, 1210, 12), bBox('store', 690, 1010, 760, 1075, 4),
+    bBox('store', 270, 0, 860, 110, 9), bBox('redroof', 55, 1320, 165, 1385, 5), bBox('house', 210, 1300, 330, 1390, 6, { c: 1 }),
+    bBox('house', 0, 1560, 130, 1700, 8, { c: 0 }), bBox('tree', 690, 1130, 745, 1190, 5, { z0: 1.2 }), bBox('trunk', 713, 1156, 721, 1164, 1.2)
+  ];
+  for (let x = 330; x <= 690; x += 12) boxes.push(bBox('car', x, 828, x + 9, 850, 1.5, { c: (x / 12 | 0) % 4 }));
+  for (const y0 of [968, 1066, 1160]) for (let x = 565; x <= 640; x += 12) boxes.push(bBox('car', x, y0, x + 9, y0 + 20, 1.5, { c: ((x + y0) / 12 | 0) % 4 }));
+  for (let x = 300; x <= 470; x += 14) boxes.push(bBox('car', x, 1268, x + 9, 1290, 1.5, { c: (x / 14 | 0) % 4 }));
+  const L = (x, y, z, t) => { const q = bp([x, y]); return { x: q[0], y: q[1], z, t }; };
+  const labels = [L(340, 1085, 9, 'Intermarché'), L(205, 868, 0.5, 'Descarga'), L(815, 755, 1.5, 'Rotunda'), L(380, 835, 0.5, 'N243'), L(960, 1345, 0.5, 'Av. da Vila Forte')];
+  return { polys, lines, boxes, labels };
+}
+
+/* caminho da cavilha (frente) e do eixo do reboque (marcha-atrás), em píxeis */
+const PM_F0 = [[600, 776], [690, 772], [750, 775], [782, 796], [806, 828], [812, 870], [815, 950], [822, 1040], [828, 1120], [833, 1190],
+  [829, 1210.6], [817, 1229], [799.5, 1240.7], [778, 1245], [740, 1243], [700, 1239], [640, 1248],
+  [582, 1250], [559.5, 1245.6], [539.6, 1232.4], [526.8, 1213.6], [522, 1190], [521, 1140], [520, 1080], [519, 1020], [517, 975],
+  [516, 945], [520.4, 922.5], [533.6, 902.6], [552.4, 889.8], [576, 885], [640, 884], [700, 882]];
+const PM_R1 = [[0, 0], [600, 884], [550, 886], [500, 892], [450, 903], [400, 913], [350, 920], [300, 924], [263, 925]];
+const PM_EXIT = [[0, 0], [360, 917], [410, 905], [450, 900], [481.8, 906.2], [510.1, 924.9], [528.2, 951.8], [535, 985], [534, 1040], [530, 1100], [526, 1160],
+  [523, 1190], [526.8, 1218.4], [539.6, 1237.4], [559.5, 1250.6], [582, 1255], [640, 1251], [700, 1241], [750, 1238], [802, 1241],
+  [821.9, 1237], [838, 1226], [849.3, 1209], [853, 1190], [852, 1150], [848, 1100], [845, 1040], [842, 980], [839, 920], [836, 870], [832, 835]];
+/* fração do comprimento de um caminho até ao ponto (x, y) */
+function pmFrac(pts, x, y) {
+  let tot = 0, at = -1;
+  for (let k = 1; k < pts.length; k++) { tot += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (at < 0 && pts[k][0] === x && pts[k][1] === y) at = tot; }
+  return at / tot;
+}
+
+function portoMan1() {
+  const f0 = bpts(PM_F0), a = f0[0], b = f0[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'P1', name: 'Entrada e descarga', tag: 'Opção 1', unload: 'Plataforma do reboque', side: 'Marcha-atrás junto à loja', diff: 2,
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [{ rev: false, hold: 2.0, pts: f0 }, { rev: true, hold: 2.8, pts: bpts(PM_R1) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Saída da rotunda', text: 'Sai da rotunda para a rua que desce junto ao parque da loja.' },
+      { sec: 0, f: pmFrac(PM_F0, 812, 870), title: 'Rua junto ao parque', text: 'Desce a rua até à esquina do fundo, com o parque à tua direita.' },
+      { sec: 0, f: pmFrac(PM_F0, 778, 1245), title: 'Entrada no parque', text: 'Vira à direita para o lado sul do parque e segue para oeste, com a loja à direita.' },
+      { sec: 0, f: pmFrac(PM_F0, 519, 1020), title: 'Lado da loja', text: 'Vira à direita e sobe junto à loja, com a parede do teu lado esquerdo, longe dos carros estacionados.' },
+      { sec: 0, f: pmFrac(PM_F0, 552.4, 889.8), title: 'Corredor norte', text: 'No fim, vira à direita e segue pelo corredor do lado norte do parque.' },
+      { sec: 0, f: 1, title: 'Posição', text: 'Pára com o conjunto direito, antes do fim do corredor.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás', text: 'Recua para oeste ao longo da parede norte da loja e vai aproximando o reboque da parede.' },
+      { sec: 1, f: 0.8, title: 'Encostar', text: 'Pára na zona de descarga, na ponta oeste da loja, com o reboque paralelo à parede. Trava e calça o veículo.' }
+    ],
+    cautions: ['Recuas em paralelo à parede da loja: deixa folga e confirma a zona livre à pé antes de recuar.', 'Carros estacionados ao longo do lado norte e junto ao corredor da loja: avança devagar.', 'Peões a circular entre o parque e a loja.']
+  };
+}
+function portoMan2(sim1) {
+  const l = sim1.frames[sim1.frames.length - 1];
+  return {
+    id: 'P2', name: 'Saída', tag: 'Saída', side: 'Em frente', diff: 1,
+    start: { x: l.x, y: l.y, thC: l.thC, thT: l.thT },
+    sections: [{ rev: false, hold: 0, pts: bpts(PM_EXIT) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Sair da descarga', text: 'Fecha as portas, confirma que não ficou ninguém ao lado do reboque e avança ao longo do lado norte da loja.' },
+      { sec: 0, f: pmFrac(PM_EXIT, 481.8, 906.2), title: 'Virar à direita', text: 'Logo junto à loja, vira à direita e desce pelo lado da loja, com a parede à tua direita.' },
+      { sec: 0, f: pmFrac(PM_EXIT, 582, 1255), title: 'Lado sul do parque', text: 'Segue pelo lado sul do parque até à esquina.' },
+      { sec: 0, f: pmFrac(PM_EXIT, 853, 1190), title: 'Regresso à rotunda', text: 'Vira à esquerda para a rua e sobe-a até à rotunda. Cede a passagem à entrada.' }
+    ],
+    cautions: ['Cede a passagem na rua antes de virar para a rotunda.', 'Peões e carros junto à parede da loja.']
+  };
+}
+function buildPortoSite(def) {
+  PX_O = [640, 1000];
+  const m1 = portoMan1(), sim1 = simulate(m1.sections, m1.start), m2 = portoMan2(sim1), sim2 = simulate(m2.sections, m2.start);
+  const fin = (m, sim) => ({ ...m, sim, steps: m.steps.map(st => { const sc = sim.secs[st.sec]; return { ...st, s: sc.s0 + st.f * sc.len + (st.f === 0 && st.sec > 0 ? 0.05 : 0) }; }) });
+  return { ...def, scene: portoScene(), mans: [fin(m1, sim1), fin(m2, sim2)] };
+}
+
+/* ===== Intermarché Monte Redondo: planta aproximada traçada a partir do vídeo do motorista =====
+   Píxeis do vídeo (cx, cy); 1 px ≈ 0,2 m; origem em (640, 1400). O cais é uma zona rebaixada (1,2 m). */
+const MR_PIT = { wallX: 700, yC: 1592, halfW: 13, flat: 100, ramp: 60, depth: 1.2 };
+function monteScene() {
+  PX_O = [640, 1400];
+  const R = (k, pts, w) => ({ k, pts: bStrip(pts, w) });
+  const P = MR_PIT, D = P.depth;
+  const w0 = bp([P.wallX, P.yC]), xw = w0[0], yc = w0[1], hw = P.halfW * PXM, lf = P.flat * PXM, lr = P.ramp * PXM;
+  const pitAt = (x, y) => {
+    const u = xw - x, v = y - yc;
+    if (Math.abs(v) > hw || u < 0 || u > lf + lr) return 0;
+    return u <= lf ? D : D * (1 - (u - lf) / lr);
+  };
+  const polys = [
+    R('road', [[0, 1480], [200, 1080], [380, 720], [560, 380], [700, 60]], 50),
+    R('road', [[300, 610], [395, 690], [450, 745], [560, 850], [690, 965], [780, 1050], [850, 1180], [920, 1330], [1000, 1500], [1080, 1650], [1160, 1800]], 36),
+    R('road', [[640, 1030], [560, 1130], [500, 1250], [455, 1380], [440, 1470], [430, 1560]], 30),
+    { k: 'yard', pts: bRect(505, 1085, 815, 1320) }, { k: 'yard', pts: bRect(455, 1085, 625, 1290) }, { k: 'yard', pts: bRect(690, 985, 840, 1130) }, { k: 'yard', pts: bRect(608, 994, 700, 1086) }, { k: 'yard', pts: bRect(765, 1040, 850, 1700) }, { k: 'yard', pts: bRect(430, 1380, 590, 1720) },
+    { k: 'yard', pts: bRect(430, 1610, 850, 1720) }, { k: 'yard', pts: bRect(590, 1575, 700, 1612) }
+  ];
+  const lines = [{ k: 'dash', pts: bpts([[0, 1480], [200, 1080], [380, 720], [560, 380]]) }];
+  const wall = (x0, y0, x1, y1, h) => bBox('dock', x0, y0, x1, y1, h, { z0: -D });
+  const boxes = [
+    bBox('store', 590, 1320, 780, 1575, 9), bBox('store', 700, 1575, 780, 1612, 9),
+    wall(600, 1575, 700, 1579, D + 0.25), wall(600, 1605, 700, 1611, D + 0.25), wall(697, 1579, 703, 1605, D + 0.25),
+    bBox('door', 697, 1582, 699, 1602, 2.8, { z0: 0.05 }),
+    bBox('canopy', 618, 1000, 692, 1006, 0.5, { z0: 4.4 }), bBox('canopy', 618, 1064, 692, 1070, 0.5, { z0: 4.4 }),
+    bBox('canopy', 618, 1000, 624, 1070, 0.5, { z0: 4.4 }), bBox('canopy', 686, 1000, 692, 1070, 0.5, { z0: 4.4 }),
+    bBox('canopy', 618, 1000, 622, 1004, 4.4), bBox('canopy', 688, 1000, 692, 1004, 4.4), bBox('canopy', 618, 1066, 622, 1070, 4.4), bBox('canopy', 688, 1066, 692, 1070, 4.4),
+    bBox('hvac', 636, 1020, 676, 1027, 1.0), bBox('hvac', 636, 1043, 676, 1050, 1.0),
+    ...[638, 653, 668].flatMap(x => [bBox('door', x, 1021, x + 5, 1026, 1.9), bBox('door', x, 1044, x + 5, 1049, 1.9)]),
+    bBox('house', 40, 900, 170, 1090, 7, { c: 1 }), bBox('house', 880, 1000, 940, 1060, 6, { c: 0 }), bBox('house', 900, 1120, 960, 1180, 5, { c: 2 }), bBox('house', 950, 1250, 1010, 1310, 6, { c: 1 }),
+    bBox('car', 150, 1280, 310, 1302, 3.6, { c: 2 }), bBox('car', 200, 1350, 350, 1372, 3.6, { c: 2 }), bBox('car', 240, 1430, 380, 1452, 3.6, { c: 2 }),
+    bBox('tree', 880, 1380, 930, 1430, 5, { z0: 1.2 }), bBox('tree', 300, 1120, 350, 1170, 5, { z0: 1.2 })
+  ];
+  for (const y0 of [1130, 1180, 1230, 1275]) for (let x = (y0 < 1270 ? 625 : 545); x <= 745; x += 12) boxes.push(bBox('car', x, y0, x + 9, y0 + 20, 1.5, { c: ((x + y0) / 12 | 0) % 4 }));
+  for (let y = 1340; y <= 1470; y += 14) boxes.push(bBox('car', 512, y, 530, y + 9, 1.5, { c: (y / 14 | 0) % 4 }));
+  const f = bpts([[P.wallX - P.flat, P.yC - P.halfW], [P.wallX, P.yC - P.halfW], [P.wallX, P.yC + P.halfW], [P.wallX - P.flat, P.yC + P.halfW]]);
+  const rp = [[P.wallX - P.flat, P.yC - P.halfW], [P.wallX - P.flat, P.yC + P.halfW], [P.wallX - P.flat - P.ramp, P.yC + P.halfW], [P.wallX - P.flat - P.ramp, P.yC - P.halfW]].map(bp);
+  const pit = { depth: D, floor: f, ramp: [[rp[0][0], rp[0][1], -D], [rp[1][0], rp[1][1], -D], [rp[2][0], rp[2][1], 0], [rp[3][0], rp[3][1], 0]] };
+  const L = (x, y, z, t) => { const q = bp([x, y]); return { x: q[0], y: q[1], z, t }; };
+  const labels = [L(685, 1440, 9.5, 'Intermarché'), L(650, 1655, 0.5, 'Cais'), L(600, 890, 0.5, 'R. Principal'), L(655, 1035, 5.4, 'Bombas'), L(470, 1240, 0.5, 'R. da Bregeira')];
+  return { polys, lines, boxes, labels, pit, pitAt };
+}
+
+const MR_F0 = [[395, 690], [450, 745], [520, 815], [600, 895], [690, 965], [745, 1010], [782, 1055], [800, 1120], [806, 1200], [806, 1300], [804, 1400], [802, 1500], [800, 1580],
+  [794, 1640], [770, 1682], [725, 1698], [676, 1690], [626, 1666], [584, 1630], [540, 1584], [505, 1540], [478, 1490], [466, 1440], [466, 1410]];
+const MR_R1 = [[0, 0], [476, 1480], [492, 1512], [512, 1542], [536, 1566], [565, 1582], [600, 1590], [640, 1592], [677, 1592]];
+
+function monteMan() {
+  const f0 = bpts(MR_F0), a = f0[0], b = f0[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'M1', name: 'Entrada para o cais', tag: 'Opção 1', side: 'Marcha-atrás para o cais', diff: 3, unload: 'Cais rebaixado',
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [{ rev: false, hold: 2.0, pts: f0 }, { rev: true, hold: 3.0, pts: bpts(MR_R1) }],
+    steps: [
+      { sec: 0, f: 0, title: 'R. Principal', text: 'Entra na R. Principal a partir da estrada principal e segue-a até à loja.' },
+      { sec: 0, f: pmFrac(MR_F0, 806, 1200), title: 'Lado da loja', text: 'Desce pelo lado do parque, com a loja à direita.' },
+      { sec: 0, f: pmFrac(MR_F0, 794, 1640), title: 'Curva do fundo', text: 'No fim, vira à direita, contorna o fundo da loja e segue para o outro lado.' },
+      { sec: 0, f: pmFrac(MR_F0, 540, 1584), title: 'Outro lado da loja', text: 'Sobe pelo outro lado da loja, com a loja à direita, até ao ponto de manobra.' },
+      { sec: 0, f: 1, title: 'Posição', text: 'Pára no ponto de manobra, com o conjunto direito.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás', text: 'Recua descendo pelo mesmo lado e vai curvando para o cais, na ponta da loja.' },
+      { sec: 1, f: pmFrac(MR_R1, 565, 1582), title: 'Rampa do cais', text: 'Entra de marcha-atrás na rampa do cais, que é mais funda. A cama do reboque fica ao nível do cais.' },
+      { sec: 1, f: 0.9, title: 'Encostar ao cais', text: 'Pára com a traseira junto à porta do cais. Trava e calça o veículo.' }
+    ],
+    cautions: ['O cais é rebaixado: recua devagar pela rampa e pára antes de tocar na parede.', 'Confirma a zona à pé antes de recuar.', 'Há viaturas estacionadas ao longo da loja.']
+  };
+}
+const MR_EXIT = [[600, 1590], [565, 1582], [536, 1566], [510, 1540], [488, 1506], [470, 1460], [458, 1410], [460, 1360], [472, 1310], [488, 1260], [500, 1215], [520, 1175], [550, 1142], [590, 1120], [640, 1109], [690, 1107], [725, 1105], [758, 1096], [782, 1076], [790, 1052], [772, 1026], [745, 1004], [690, 965], [600, 895], [520, 815], [450, 745], [395, 690]];
+function monteMan2(sim1) {
+  const l = sim1.frames[sim1.frames.length - 1];
+  const pts = [[l.x, l.y]].concat(bpts(MR_EXIT));
+  return {
+    id: 'M2', name: 'Saída', tag: 'Saída', side: 'Em frente', diff: 2,
+    start: { x: l.x, y: l.y, thC: l.thC, thT: l.thT },
+    sections: [{ rev: false, hold: 0, pts }],
+    steps: [
+      { sec: 0, f: 0, title: 'Sair do cais', text: 'Fecha as portas do reboque, confirma que ninguém está atrás ou ao lado e sai de frente pela rampa, devagar.' },
+      { sec: 0, f: pmFrac(MR_EXIT, 458, 1410), title: 'Lado da loja', text: 'Sobe pelo lado da loja onde descarregaste, com a loja à tua direita e os carros estacionados à esquerda.' },
+      { sec: 0, f: pmFrac(MR_EXIT, 520, 1175), title: 'Curva à direita', text: 'No topo do parque, vira à direita e segue ao longo da fila de carros do lado norte.' },
+      { sec: 0, f: pmFrac(MR_EXIT, 782, 1076), title: 'Voltar à rua', text: 'No canto do parque, vira à esquerda para a R. Principal. Cede a passagem.' },
+      { sec: 0, f: 1, title: 'R. Principal', text: 'Segue pela R. Principal, de regresso à estrada principal.' }
+    ],
+    cautions: ['Cede a passagem ao sair do parque para a R. Principal.', 'Peões e carrinhos de compras no parque.']
+  };
+}
+function buildMonteSite(def) {
+  PX_O = [640, 1400];
+  const m1 = monteMan(), sim1 = simulate(m1.sections, m1.start), m2 = monteMan2(sim1), sim2 = simulate(m2.sections, m2.start);
+  const fin = (m, sim) => ({ ...m, sim, steps: m.steps.map(st => { const sc = sim.secs[st.sec]; return { ...st, s: sc.s0 + st.f * sc.len + (st.f === 0 && st.sec > 0 ? 0.05 : 0) }; }) });
+  return { ...def, scene: monteScene(), mans: [fin(m1, sim1), fin(m2, sim2)] };
+}
+
+/* ===== Intermarché Azambuja: planta aproximada traçada a partir do vídeo do motorista =====
+   Píxeis do vídeo (cx, cy); 1 px ≈ 0,2 m; origem em (540, 800). */
+function azamScene() {
+  PX_O = [540, 800];
+  const R = (k, pts, w) => ({ k, pts: bStrip(pts, w) });
+  const polys = [
+    R('road', [[815, 1400], [815, -200]], 64),
+    R('road', [[815, 478], [700, 476], [560, 480], [430, 486], [300, 470], [100, 455], [-300, 445]], 66),
+    R('road', [[225, 500], [225, 1300]], 40),
+    R('road', [[186, 470], [186, 120]], 76),
+    { k: 'yard', pts: bRect(330, 500, 700, 750) }, { k: 'yard', pts: bRect(290, 640, 376, 1150) }, { k: 'yard', pts: bRect(330, 745, 700, 790) },
+    { k: 'walk', pts: bRect(698, 520, 760, 800) }, { k: 'yard', pts: bRect(730, 440, 850, 545) }, { k: 'yard', pts: bRect(140, 420, 250, 520) }, { k: 'road', pts: bRect(250, 436, 480, 482) }, { k: 'road', pts: bRect(-120, 428, 150, 482) }
+  ];
+  const lines = [{ k: 'dash', pts: bpts([[815, 1400], [815, -200]]) }];
+  const boxes = [
+    bBox('store', 376, 748, 660, 1090, 9),
+    bBox('house', 312, 1090, 392, 1182, 6, { c: 2 }), bBox('door', 335, 1087, 372, 1090, 3.2, { z0: 0.05 }),
+    bBox('house', 60, 250, 148, 440, 12, { c: 0 }), bBox('house', 228, 250, 400, 440, 12, { c: 0 }), bBox('house', 880, 500, 1000, 760, 14, { c: 1 }), bBox('house', 880, 820, 1000, 1100, 14, { c: 2 }),
+    bBox('house', 0, 500, 190, 800, 13, { c: 1 }), bBox('house', 0, 960, 170, 1150, 9, { c: 0 }), bBox('house', 470, 1120, 780, 1380, 9, { c: 2 }),
+    bBox('house', 880, 180, 1000, 420, 12, { c: 0 }),
+    bBox('tree', 40, 1180, 120, 1260, 7, { z0: 1.2 }), bBox('tree', 200, 1220, 270, 1290, 7, { z0: 1.2 })
+  ];
+  // chapéus de sombra: armações abertas com os carros por baixo
+  const frame = (x0, y0, x1, y1) => {
+    boxes.push(bBox('canopy', x0, y0, x1, y0 + 5, 0.5, { z0: 4.4 }), bBox('canopy', x0, y1 - 5, x1, y1, 0.5, { z0: 4.4 }), bBox('canopy', x0, y0, x0 + 5, y1, 0.5, { z0: 4.4 }), bBox('canopy', x1 - 5, y0, x1, y1, 0.5, { z0: 4.4 }));
+    for (let x = x0; x <= x1 - 4; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 46))) for (const y of [y0, y1 - 4]) boxes.push(bBox('canopy', x, y, x + 4, y + 4, 4.4));
+  };
+  frame(384, 515, 424, 557); frame(508, 515, 690, 557); frame(384, 650, 690, 702); frame(268, 650, 300, 730); frame(702, 560, 744, 780);
+  for (let x = 392; x <= 672; x += 13) { if (x < 424 || x > 505) boxes.push(bBox('car', x, 522, x + 9, 542, 1.5, { c: (x / 13 | 0) % 4 })); boxes.push(bBox('car', x, 658, x + 9, 678, 1.5, { c: (x / 7 | 0) % 4 })); }
+  for (let y = 566; y <= 760; y += 14) boxes.push(bBox('car', 708, y, 734, y + 9, 1.5, { c: (y / 14 | 0) % 4 }));
+  const L = (x, y, z, t) => { const q = bp([x, y]); return { x: q[0], y: q[1], z, t }; };
+  const labels = [L(520, 900, 9.5, 'Intermarché'), L(600, 470, 0.5, 'R. da EPAC'), L(225, 900, 0.5, 'R. da Várzea'), L(470, 1110, 0.5, 'Descarga')];
+  return { polys, lines, boxes, labels };
+}
+
+const AZ_F0 = [[813, 160], [813, 300], [814, 400], [812, 435], [803, 458], [780, 470], [740, 474], [690, 476], [630, 480], [570, 482], [520, 488], [485, 500], [462, 525], [456, 555], [466, 582], [492, 598], [540, 602], [610, 601], [670, 600]];
+const AZ_R1 = [[0, 0], [625, 600], [570, 600], [510, 600], [455, 600], [412, 603], [378, 616], [354, 640], [345, 675], [344, 720], [345, 800], [346, 900], [347, 1000], [347, 1066]];
+
+function azamMan1() {
+  const f0 = bpts(AZ_F0), a = f0[0], b = f0[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'Z1', name: 'Marcha-atrás à inglesa', tag: 'Opção 1', side: 'Lado do condutor, recuo longo', diff: 3, unload: 'Plataforma do reboque',
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [{ rev: false, hold: 2.0, pts: f0 }, { rev: true, hold: 3.0, pts: bpts(AZ_R1) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Avenida', text: 'Segue pela avenida, vindo de cima no mapa, e prepara-te para virar à direita para a R. da EPAC.' },
+      { sec: 0, f: pmFrac(AZ_F0, 803, 458), title: 'Virar à direita', text: 'Vira à direita para a R. da EPAC e segue até à entrada do parque.' },
+      { sec: 0, f: pmFrac(AZ_F0, 462, 525), title: 'Entrar no parque', text: 'Vira à esquerda para o parque, em frente à loja.' },
+      { sec: 0, f: pmFrac(AZ_F0, 492, 598), title: 'Virar à esquerda', text: 'Logo à entrada, vira tudo à esquerda e segue pelo primeiro vão, entre as filas de chapéus de sombra.' },
+      { sec: 0, f: 1, title: 'Endireitar o conjunto', text: 'Pára com o conjunto direito, no fim do primeiro vão.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás à inglesa', text: 'Recua à inglesa pelo primeiro vão, até ao fim do parque. Atenção aos ferros dos chapéus de sombra.' },
+      { sec: 1, f: pmFrac(AZ_R1, 354, 640), title: 'Corredor da loja', text: 'Alinha com o corredor do lado da loja e recua em linha reta, com a loja à direita.' },
+      { sec: 1, f: 0.92, title: 'Encostar à descarga', text: 'Recua até ao fundo da loja e pára junto à descarga. Trava e calça o veículo.' }
+    ],
+    cautions: ['Os ferros dos chapéus de sombra ficam muito perto do conjunto: recua devagar e pára se perderes a referência.', 'Os vãos podem ter carros estacionados: confirma que estão livres antes de recuar.', 'Sai e confirma a zona de descarga à pé antes de recuar.']
+  };
+}
+const AZ_EP = [[813, 160], [813, 300], [814, 400], [812, 435], [803, 458], [780, 470], [740, 474], [640, 476], [540, 477], [440, 478], [340, 476], [260, 470]];
+const AZ_F2A = AZ_EP.concat([[224, 462], [196, 436], [186, 390], [186, 330]]);
+const AZ_RB = [[0, 0], [186, 395], [186, 425], [184, 448], [172, 463], [145, 471], [100, 475], [40, 477], [-20, 477]];
+const AZ_F2C = [[0, 0], [200, 480], [300, 485], [400, 489], [500, 490], [560, 490], [615, 490]];
+const AZ_R2 = [[0, 0], [570, 490], [530, 491], [498, 496], [472, 512], [458, 540], [450, 572], [428, 603], [392, 631], [361, 655], [347, 690], [345, 740], [345, 800], [346, 900], [347, 1000], [347, 1066]];
+const AZ_F3 = AZ_EP.concat([[240, 468]]);
+const AZ_R3 = [[0, 0], [285, 468], [340, 474], [400, 480], [440, 484], [462, 505], [472, 532], [470, 562], [452, 590], [425, 610], [392, 630], [360, 652], [347, 690], [345, 740], [345, 800], [346, 900], [347, 1000], [347, 1066]];
+function azamStart(pts) { const f = bpts(pts), a = f[0], b = f[1]; const th = Math.atan2(b[1] - a[1], b[0] - a[0]); return { x: a[0], y: a[1], thC: th, thT: th }; }
+function azamMan2() {
+  return {
+    id: 'Z2', name: 'Inversão e recuo em S', tag: 'Opção 2', side: 'Inversão na rua lateral', diff: 3, unload: 'Plataforma do reboque',
+    start: azamStart(AZ_F2A),
+    sections: [{ rev: false, hold: 1.8, pts: bpts(AZ_F2A) }, { rev: true, hold: 1.8, pts: bpts(AZ_RB) }, { rev: false, hold: 2.0, pts: bpts(AZ_F2C) }, { rev: true, hold: 3.0, pts: bpts(AZ_R2) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Avenida', text: 'Segue pela avenida, vindo de cima no mapa, e vira à direita para a R. da EPAC.' },
+      { sec: 0, f: pmFrac(AZ_F2A, 440, 478), title: 'Subir a R. da EPAC', text: 'Segue pela R. da EPAC, passa a entrada do parque e continua até ao fim.' },
+      { sec: 0, f: pmFrac(AZ_F2A, 224, 462), title: 'Virar à direita', text: 'Lá em cima, vira à direita para a rua lateral e pára.' },
+      { sec: 1, f: 0, title: 'Recuo para a esquerda', text: 'Recua e vira para a esquerda, até o conjunto ficar a apontar de volta para baixo, pela R. da EPAC.' },
+      { sec: 2, f: 0, title: 'Descer a R. da EPAC', text: 'Desce a R. da EPAC e passa a entrada do parque.' },
+      { sec: 2, f: 1, title: 'Parar na rua', text: 'Pára um pouco depois da entrada, com o conjunto direito.' },
+      { sec: 3, f: 0, title: 'Marcha-atrás em S', text: 'Recua pela rua e entra de marcha-atrás no parque, fazendo um S. Atenção aos ferros dos chapéus de sombra.' },
+      { sec: 3, f: pmFrac(AZ_R2, 361, 655), title: 'Corredor da loja', text: 'Alinha com o corredor do lado da loja e recua em linha reta, com a loja à direita.' },
+      { sec: 3, f: 0.92, title: 'Encostar à descarga', text: 'Recua até ao fundo da loja e pára junto à descarga. Trava e calça o veículo.' }
+    ],
+    cautions: ['Recuar na R. da EPAC e na rua lateral ocupa a via: confirma o trânsito e usa um ajudante se possível.', 'Os ferros dos chapéus de sombra ficam muito perto do conjunto: recua devagar e pára se perderes a referência.', 'Sai e confirma a zona de descarga à pé antes de recuar.']
+  };
+}
+function azamMan3() {
+  return {
+    id: 'Z3', name: 'Recuo da rua com U', tag: 'Opção 3', side: 'Último recurso', diff: 3, unload: 'Plataforma do reboque',
+    start: azamStart(AZ_F3),
+    sections: [{ rev: false, hold: 2.0, pts: bpts(AZ_F3) }, { rev: true, hold: 3.0, pts: bpts(AZ_R3) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Avenida', text: 'Segue pela avenida, vindo de cima no mapa, e vira à direita para a R. da EPAC.' },
+      { sec: 0, f: pmFrac(AZ_F3, 440, 478), title: 'Subir a R. da EPAC', text: 'Segue pela R. da EPAC, passa a entrada do parque e sobe até ao sinal de proibido a pesados. Não entres na rua seguinte.' },
+      { sec: 0, f: 1, title: 'Parar antes da rua seguinte', text: 'Pára no fim da subida, com o conjunto direito.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás pela rua', text: 'Recua pela R. da EPAC, em direção à entrada do parque.' },
+      { sec: 1, f: pmFrac(AZ_R3, 462, 505), title: 'Entrar e fazer o U', text: 'Entra de marcha-atrás no parque, do lado do condutor, e faz o U até o conjunto ficar direito. Atenção aos ferros dos chapéus.' },
+      { sec: 1, f: pmFrac(AZ_R3, 360, 652), title: 'Corredor da loja', text: 'Com o U completo, recua à inglesa até ao corredor do lado da loja, com a loja à direita.' },
+      { sec: 1, f: 0.92, title: 'Encostar à descarga', text: 'Recua até ao fundo da loja e pára junto à descarga. Trava e calça o veículo.' }
+    ],
+    cautions: ['Último recurso: o troço no fim da R. da EPAC é proibido a veículos pesados. Só deves usá-lo se não houver alternativa.', 'Recuar na R. da EPAC ocupa a via: confirma o trânsito e usa um ajudante se possível.', 'Os ferros dos chapéus de sombra ficam muito perto do conjunto: recua devagar e pára se perderes a referência.', 'Sai e confirma a zona de descarga à pé antes de recuar.']
+  };
+}
+function buildAzamSite(def) {
+  PX_O = [540, 800];
+  const m1 = azamMan1(), sim1 = simulate(m1.sections, m1.start), m2 = azamMan2(), sim2 = simulate(m2.sections, m2.start), m3 = azamMan3(), sim3 = simulate(m3.sections, m3.start);
+  const fin = (m, sim) => ({ ...m, sim, steps: m.steps.map(st => { const sc = sim.secs[st.sec]; return { ...st, s: sc.s0 + st.f * sc.len + (st.f === 0 && st.sec > 0 ? 0.05 : 0) }; }) });
+  return { ...def, scene: azamScene(), mans: [fin(m1, sim1), fin(m2, sim2), fin(m3, sim3)] };
+}
+
+/* ===== Intermarché Leiria (R. das Olhalvas): planta aproximada traçada a partir do vídeo do motorista =====
+   Píxeis do vídeo (cx, cy); 1 px ≈ 0,2 m; origem em (540, 700). */
+function olhScene() {
+  PX_O = [540, 700];
+  const R = (k, pts, w) => ({ k, pts: bStrip(pts, w) });
+  const polys = [
+    R('road', [[-100, 1118], [500, 1040], [1180, 948]], 70),
+    R('road', [[1220, 560], [1120, 670], [1060, 740], [1010, 830], [1012, 960]], 54),
+    R('road', [[1050, 1010], [1020, 950], [1005, 880], [985, 825], [945, 805], [900, 850], [820, 885], [760, 905], [722, 890]], 56),
+    R('road', [[1240, 1090], [1050, 1010]], 56),
+    { k: 'road', pts: bCircle(1085, 845, 82) }, { k: 'island', pts: bCircle(1085, 845, 36) },
+    { k: 'island', pts: bCircle(688, 892, 15) }, { k: 'yard', pts: bRect(890, 780, 1040, 880) },
+    { k: 'yard', pts: bRect(60, 405, 800, 495) }, { k: 'yard', pts: bRect(60, 405, 125, 1005) }, { k: 'yard', pts: bRect(60, 930, 800, 1005) }, { k: 'yard', pts: bRect(405, 490, 800, 800) }, { k: 'yard', pts: bRect(100, 790, 790, 1000) },
+    { k: 'yard', pts: bRect(690, 800, 800, 930) }, { k: 'yard', pts: bRect(690, 870, 1000, 975) }, { k: 'yard', pts: bRect(950, 730, 1110, 870) }
+  ];
+  const boxes = [
+    bBox('store', 112, 495, 400, 712, 9), bBox('store', 112, 712, 640, 790, 7),
+    bBox('door', 150, 492, 250, 495, 3.2, { z0: 0.05 }),
+    bBox('house', -40, 500, 58, 660, 10, { c: 2 }), bBox('house', -40, 830, 58, 1010, 9, { c: 2 }), bBox('house', 620, 290, 740, 400, 7, { c: 0 }),
+    bBox('house', 850, 420, 940, 560, 6, { c: 1 }),
+    bBox('tree', 1068, 828, 1102, 862, 5, { z0: 1.2 }),
+    bBox('tree', 820, 620, 880, 680, 6, { z0: 1.2 }), bBox('tree', 300, 330, 360, 390, 6, { z0: 1.2 }), bBox('tree', 120, 360, 170, 410, 5, { z0: 1.2 })
+  ];
+  for (let y = 505; y <= 780; y += 13) { boxes.push(bBox('car', 430, y, 450, y + 9, 1.5, { c: (y / 13 | 0) % 4 })); boxes.push(bBox('car', 520, y, 540, y + 9, 1.5, { c: (y / 7 | 0) % 4 })); boxes.push(bBox('car', 610, y, 630, y + 9, 1.5, { c: (y / 11 | 0) % 4 })); }
+  for (let x = 130; x <= 670; x += 14) { boxes.push(bBox('car', x, 812, x + 9, 832, 1.5, { c: (x / 14 | 0) % 4 })); boxes.push(bBox('car', x, 850, x + 9, 870, 1.5, { c: (x / 9 | 0) % 4 })); }
+  const L = (x, y, z, t) => { const q = bp([x, y]); return { x: q[0], y: q[1], z, t }; };
+  const labels = [L(250, 600, 9.5, 'Intermarché'), L(200, 438, 0.5, 'Descarga'), L(560, 1065, 0.5, 'R. de Santo André'), L(1085, 760, 0.5, 'Rotunda')];
+  return { polys, lines: [{ k: 'dash', pts: bpts([[-100, 1118], [500, 1040], [1180, 948]]) }], boxes, labels };
+}
+const OL_F0 = [[1160, 1050], [1080, 1015], [1030, 960], [1010, 895], [996, 840], [972, 812], [938, 808], [900, 836], [860, 864], [822, 886], [760, 905], [726, 890], [710, 850], [712, 780], [726, 700], [746, 610], [770, 550], [774, 515], [748, 490], [722, 484], [600, 483], [450, 485], [300, 478], [180, 470]];
+function olhMan1() {
+  const f0 = bpts(OL_F0), a = f0[0], b = f0[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'L1', name: 'Entrada e descarga', tag: 'Opção 1', side: 'Em frente, junto à parede', diff: 2, unload: 'Plataforma do reboque',
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [{ rev: false, hold: 2.0, pts: f0 }],
+    steps: [
+      { sec: 0, f: 0, title: 'R. de Santo André', text: 'Vem pela R. de Santo André e entra na estrada de acesso ao parque, junto à rotunda.' },
+      { sec: 0, f: pmFrac(OL_F0, 938, 808), title: 'Entrada do parque', text: 'Entra no parque pela estrada de acesso, curvando para a esquerda.' },
+      { sec: 0, f: pmFrac(OL_F0, 726, 890), title: 'Pequena rotunda', text: 'Passa a pequena rotunda e sobe pelo lado direito do parque, com a loja à tua esquerda.' },
+      { sec: 0, f: pmFrac(OL_F0, 722, 484), title: 'Lado norte', text: 'No topo, vira à esquerda e segue ao longo da parede norte da loja.' },
+      { sec: 0, f: 1, title: 'Descarga', text: 'Pára no fim, ao lado da parede da loja, junto à descarga.' }
+    ],
+    cautions: ['Antes do parque há um STOP com cedência de passagem e passadeiras: pára e cede a peões, sobretudo à noite ou com chuva.', 'A rotunda à entrada do parque é pequena: entra devagar e confirma as setas pintadas no chão.', 'O parque tem muitos carros e peões: segue devagar, sobretudo junto à entrada.', 'Confirma a zona de descarga à pé antes de abrir as portas do reboque.']
+  };
+}
+const OL_F1 = [[0, 0], [150, 460], [118, 450], [96, 462], [86, 492], [84, 560], [84, 700], [86, 820], [92, 900], [110, 944], [150, 960], [220, 952], [330, 940], [450, 930], [560, 912], [610, 900], [640, 906], [672, 928], [705, 946], [750, 946], [800, 932], [860, 906], [920, 862], [975, 814], [1030, 765], [1090, 705], [1150, 640]];
+function olhMan2(sim1) {
+  const l = sim1.frames[sim1.frames.length - 1];
+  return {
+    id: 'L2', name: 'Saída', tag: 'Saída', side: 'Volta à loja', diff: 2,
+    start: { x: l.x, y: l.y, thC: l.thC, thT: l.thT },
+    sections: [{ rev: false, hold: 0, pts: bpts(OL_F1) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Sair da descarga', text: 'Fecha as portas, confirma que não ficou ninguém ao lado do reboque e segue em frente, ao longo da parede norte da loja.' },
+      { sec: 0, f: pmFrac(OL_F1, 96, 462), title: 'Volta à loja', text: 'No canto, vira à esquerda e desce pelo lado oeste da loja, com a loja à tua esquerda.' },
+      { sec: 0, f: pmFrac(OL_F1, 150, 960), title: 'Lado sul do parque', text: 'No fundo, vira à esquerda e segue pelo lado sul do parque, em direção à saída.' },
+      { sec: 0, f: pmFrac(OL_F1, 672, 928), title: 'Pequena rotunda', text: 'Passa a pequena rotunda pelo lado sul.' },
+      { sec: 0, f: 1, title: 'Saída do parque', text: 'Segue pela estrada de acesso e sai do parque. Cede a passagem.' }
+    ],
+    cautions: ['O corredor do lado oeste da loja é estreito: segue devagar.', 'Cede a passagem ao sair do parque.', 'Peões e carros no parque.']
+  };
+}
+function buildOlhSite(def) {
+  PX_O = [540, 700];
+  const m1 = olhMan1(), sim1 = simulate(m1.sections, m1.start), m2 = olhMan2(sim1), sim2 = simulate(m2.sections, m2.start);
+  const fin = (m, sim) => ({ ...m, sim, steps: m.steps.map(st => { const sc = sim.secs[st.sec]; return { ...st, s: sc.s0 + st.f * sc.len }; }) });
+  return { ...def, scene: olhScene(), mans: [fin(m1, sim1), fin(m2, sim2)] };
+}
+
+/* ===== Intermarché Leiria Gândara dos Olivais: planta aproximada traçada a partir do vídeo do motorista =====
+   Píxeis do vídeo (cx, cy); 1 px ≈ 0,2 m; origem em (480, 900). */
+function gandScene() {
+  PX_O = [480, 900];
+  const R = (k, pts, w) => ({ k, pts: bStrip(pts, w) });
+  const polys = [
+    R('road', [[1020, 150], [960, 600], [900, 980], [850, 1250], [820, 1420]], 64),
+    R('road', [[30, 420], [100, 700], [250, 900], [330, 1100], [400, 1250], [520, 1330], [700, 1345]], 36),
+    R('road', [[760, 1330], [700, 1318], [640, 1296], [585, 1264], [520, 1228]], 52),
+    R('road', [[690, 1332], [810, 1350]], 44), { k: 'road', pts: bCircle(682, 1378, 80) }, { k: 'island', pts: bCircle(682, 1378, 36) },
+    { k: 'yard', pts: bRect(380, 1000, 600, 1290) }, { k: 'yard', pts: bRect(335, 640, 480, 1010) }, { k: 'yard', pts: bRect(210, 505, 745, 735) },
+    { k: 'yard', pts: bRect(210, 640, 345, 770) }, { k: 'yard', pts: bRect(440, 1100, 600, 1260) }
+  ];
+  const boxes = [
+    bBox('store', 205, 295, 450, 492, 10), bBox('store', 450, 285, 600, 502, 10),
+    bBox('door', 515, 500, 575, 503, 3.2, { z0: 0.05 }),
+    bBox('store', 492, 724, 735, 1008, 9), bBox('store', 568, 1008, 715, 1188, 7),
+    bBox('house', 70, 520, 190, 690, 8, { c: 1 }), bBox('house', 0, 915, 160, 990, 6, { c: 0 }), bBox('house', 700, 370, 790, 440, 7, { c: 2 }),
+    bBox('house', 880, 190, 990, 300, 8, { c: 0 }), bBox('house', 750, 1050, 800, 1110, 6, { c: 2 }),
+    bBox('tree', 700, 780, 760, 850, 6, { z0: 1.2 }), bBox('tree', 700, 900, 770, 990, 6, { z0: 1.2 }), bBox('tree', 300, 1330, 380, 1390, 6, { z0: 1.2 }),
+    bBox('tree', 668, 1364, 696, 1392, 4, { z0: 1.2 })
+  ];
+  for (let y = 800; y <= 1000; y += 13) { if (y < 860) boxes.push(bBox('car', 336, y, 348, y + 9, 1.5, { c: (y / 13 | 0) % 4 })); boxes.push(bBox('car', 462, y, 480, y + 9, 1.5, { c: (y / 11 | 0) % 4 })); }
+  for (let x = 700; x <= 740; x += 22) boxes.push(bBox('car', x, 640, x + 12, 660, 1.5, { c: (x / 22 | 0) % 4 }));
+  // cobertura com pilares na zona da descarga: armação aberta; colunas em x, duas filas de pilares
+  const cols = [400, 440, 480], rows = [548, 586, 624, 662];
+  for (const y of rows) boxes.push(bBox('canopy', 396, y - 2, 484, y + 2, 0.5, { z0: 4.4 }));
+  for (const x of cols) { boxes.push(bBox('canopy', x - 2, 548, x + 2, 662, 0.5, { z0: 4.4 })); for (const y of rows) boxes.push(bBox('canopy', x - 2, y - 2, x + 2, y + 2, 4.4)); }
+  // bombas de combustível (lado esquerdo do camião, junto ao lado oeste)
+  boxes.push(bBox('hvac', 340, 905, 378, 912, 1.0), bBox('hvac', 340, 932, 378, 939, 1.0));
+  for (const x of [346, 372]) boxes.push(bBox('door', x, 906, x + 5, 911, 1.9), bBox('door', x, 933, x + 5, 938, 1.9));
+  boxes.push(bBox('canopy', 334, 896, 384, 900, 0.5, { z0: 4.4 }), bBox('canopy', 334, 944, 384, 948, 0.5, { z0: 4.4 }), bBox('canopy', 334, 896, 338, 948, 0.5, { z0: 4.4 }), bBox('canopy', 380, 896, 384, 948, 0.5, { z0: 4.4 }));
+  for (const x of [334, 380]) for (const y of [896, 944]) boxes.push(bBox('canopy', x, y, x + 4, y + 4, 4.4));
+  // estacionamento dos dois lados da reta até à cobertura
+  for (let t = 12; t <= 80; t += 14) for (const o of [-24, 24]) { const cx = 318 + 0.64 * t + 0.77 * o, cy = 670 - 0.77 * t + 0.64 * o; boxes.push(bBox('car', cx - 5, cy - 5, cx + 5, cy + 5, 1.5, { c: (t / 15 | 0) % 4 })); }
+  const L = (x, y, z, t) => { const q = bp([x, y]); return { x: q[0], y: q[1], z, t }; };
+  const labels = [L(330, 400, 11, 'Bricomarché'), L(560, 860, 9.5, 'Bricomarché'), L(357, 920, 5.4, 'Bombas'), L(395, 470, 0.5, 'Intermarché'), L(545, 470, 0.5, 'Descarga'), L(682, 1378, 3, 'Rotunda')];
+  return { polys, lines: [], boxes, labels };
+}
+const GA_F0 = [[702, 1322], [668, 1306], [632, 1292], [585, 1266], [520, 1230], [470, 1180], [440, 1130], [420, 1060], [410, 1000], [402, 900], [385, 830], [360, 770], [320, 735], [295, 705], [318, 670], [345, 635], [372, 605], [400, 605], [450, 605], [490, 605], [520, 608], [545, 622], [553, 648], [552, 672]];
+const GA_R1 = [[0, 0], [552, 626], [551, 585], [549, 550], [546, 525]];
+function gandMan1() {
+  const f0 = bpts(GA_F0), a = f0[0], b = f0[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'G1', name: 'Entrada e descarga', tag: 'Opção 1', side: 'Marcha-atrás curta', diff: 2, unload: 'Plataforma do reboque',
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [{ rev: false, hold: 2.0, pts: f0 }, { rev: true, hold: 3.0, pts: bpts(GA_R1) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Rotunda', text: 'Sai da rotunda para a estrada de acesso ao parque, com a loja à tua direita.' },
+      { sec: 0, f: pmFrac(GA_F0, 420, 1060), title: 'Lado oeste', text: 'Sobe pelo lado oeste do parque, com os edifícios à tua direita.' },
+      { sec: 0, f: pmFrac(GA_F0, 295, 705), title: 'Canto norte', text: 'No canto, vira à direita e segue em linha reta, com carros estacionados dos dois lados.' },
+      { sec: 0, f: pmFrac(GA_F0, 345, 635), title: 'Cobertura', text: 'Segue em frente, entre o Bricomarché e a loja, até à cobertura com pilares.' },
+      { sec: 0, f: pmFrac(GA_F0, 450, 605), title: 'Segundo espaço', text: 'Passa por baixo da cobertura no segundo espaço (o do meio), sem ir junto a nenhum dos edifícios.' },
+      { sec: 0, f: 1, title: 'Virar à direita', text: 'Só depois de sair da cobertura vira à direita, sem voltar para trás, e endireita o conjunto já alinhado com o portão da descarga.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás', text: 'Recua em direção ao portão da descarga do Bricomarché, em linha reta.' },
+      { sec: 1, f: 0.92, title: 'Encostar à descarga', text: 'Pára com a traseira junto ao portão da descarga. Trava e calça o veículo.' }
+    ],
+    cautions: ['Os pilares da cobertura ficam muito perto do conjunto, à ida e à volta: vai devagar.', 'O parque é partilhado com outras lojas: há carros e peões, sobretudo no lado oeste.', 'Sai e confirma a zona da descarga à pé antes de recuar.']
+  };
+}
+const GA_F1 = [[0, 0], [552, 576], [545, 594], [528, 606], [505, 609], [470, 608], [430, 607], [400, 606], [372, 605], [345, 635], [318, 670], [295, 705], [320, 735], [340, 760], [372, 810], [385, 830], [402, 900], [410, 1000], [420, 1060], [440, 1130], [470, 1180], [520, 1230], [585, 1266], [632, 1292], [668, 1306], [702, 1322], [740, 1338]];
+function gandMan2(sim1) {
+  const l = sim1.frames[sim1.frames.length - 1];
+  return {
+    id: 'G2', name: 'Saída', tag: 'Saída', side: 'Pelo mesmo trajeto', diff: 2,
+    start: { x: l.x, y: l.y, thC: l.thC, thT: l.thT },
+    sections: [{ rev: false, hold: 0, pts: bpts(GA_F1) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Sair da descarga', text: 'Fecha as portas, confirma que não ficou ninguém ao lado do reboque e avança em frente.' },
+      { sec: 0, f: pmFrac(GA_F1, 505, 609), title: 'Segunda fila', text: 'Vira à direita e entra por baixo da cobertura na segunda fila, a do meio, sem ir junto ao Bricomarché.' },
+      { sec: 0, f: pmFrac(GA_F1, 295, 705), title: 'Cortar à esquerda', text: 'Vai até ao fundo e corta à esquerda, ficando com as bombas do lado direito, e segue em frente.' },
+      { sec: 0, f: 1, title: 'Rotunda', text: 'Segue em frente até à rotunda e sai do parque. Cede a passagem.' }
+    ],
+    cautions: ['Há carros e peões no parque: segue devagar.', 'Cede a passagem na rotunda.']
+  };
+}
+function buildGandSite(def) {
+  PX_O = [480, 900];
+  const m1 = gandMan1(), sim1 = simulate(m1.sections, m1.start), m2 = gandMan2(sim1), sim2 = simulate(m2.sections, m2.start);
+  const fin = (m, sim) => ({ ...m, sim, steps: m.steps.map(st => { const sc = sim.secs[st.sec]; return { ...st, s: sc.s0 + st.f * sc.len + (st.f === 0 && st.sec > 0 ? 0.05 : 0) }; }) });
+  return { ...def, scene: gandScene(), mans: [fin(m1, sim1), fin(m2, sim2)] };
+}
+/* ===== Intermarché Alcanena: planta aproximada traçada a partir dos vídeos do motorista =====
+   Píxeis do vídeo (cx, cy); 1 px ≈ 0,2 m; origem em (540, 750). A descarga é feita dentro da loja. */
+function alcScene() {
+  PX_O = [540, 750];
+  const R = (k, pts, w) => ({ k, pts: bStrip(pts, w) });
+  const polys = [
+    R('road', [[0, 500], [200, 495], [420, 515], [705, 520]], 62),
+    R('road', [[300, 540], [270, 700], [250, 850], [225, 1050], [200, 1200], [168, 1290], [165, 1335]], 58),
+    R('road', [[900, 720], [940, 900], [980, 1100], [1040, 1330]], 70),
+    { k: 'road', pts: bCircle(800, 600, 140) }, { k: 'island', pts: bCircle(800, 600, 98) },
+    { k: 'yard', pts: bRect(222, 535, 720, 970) }, { k: 'yard', pts: bRect(150, 1355, 720, 1452) },
+    { k: 'yard', pts: bRect(560, 960, 820, 1452) }, { k: 'yard', pts: bRect(130, 1250, 260, 1420) }
+  ];
+  const boxes = [
+    bBox('store', 262, 965, 640, 1384, 9),
+    bBox('house', 30, 860, 170, 960, 7, { c: 1 }), bBox('house', 30, 1090, 140, 1220, 6, { c: 0 }), bBox('house', 20, 1250, 115, 1360, 6, { c: 2 }),
+    bBox('house', 60, 620, 180, 740, 7, { c: 2 }), bBox('house', 320, 270, 440, 420, 8, { c: 1 }),
+    bBox('tree', 300, 1470, 420, 1500, 5, { z0: 1.2 }), bBox('tree', 470, 575, 520, 625, 5, { z0: 1.2 })
+  ];
+  // cobertura (corredor de descarga) por baixo da loja: armação aberta para se ver o camião
+  for (const y of [1386, 1405, 1424, 1443]) boxes.push(bBox('canopy', 215, y - 2, 560, y + 2, 0.6, { z0: 4.4 }));
+  for (const x of [215, 285, 355, 425, 495, 560]) {
+    boxes.push(bBox('canopy', x - 2, 1384, x + 2, 1446, 0.6, { z0: 4.4 }));
+    for (const y of [1386, 1443]) boxes.push(bBox('canopy', x - 2, y - 2, x + 2, y + 2, 4.4));
+  }
+  // coberturas do parque
+  for (const [x0, y0, x1, y1] of [[300, 700, 352, 950], [398, 725, 450, 940], [490, 815, 535, 940]]) {
+    boxes.push(bBox('canopy', x0, y0, x1, y1, 0.8, { z0: 4.4 }));
+    for (const [x, y] of [[x0, y0], [x1 - 4, y0], [x0, y1 - 4], [x1 - 4, y1 - 4]]) boxes.push(bBox('canopy', x, y, x + 4, y + 4, 4.4));
+    for (let y = y0 + 16; y < y1 - 18; y += 24) boxes.push(bBox('car', x0 + 8, y, x0 + 20, y + 14, 1.5, { c: (y / 24 | 0) % 4 }), bBox('car', x1 - 20, y, x1 - 8, y + 14, 1.5, { c: (y / 24 + 1 | 0) % 4 }));
+  }
+  const L = (x, y, z, t) => { const q = bp([x, y]); return { x: q[0], y: q[1], z, t }; };
+  const labels = [L(440, 1180, 9.5, 'Intermarché'), L(380, 1415, 5, 'Descarga'), L(800, 600, 3, 'Rotunda'), L(120, 505, 0.5, 'N361'), L(190, 1000, 0.5, 'R. da Liberdade')];
+  return { polys, lines: [], boxes, labels };
+}
+const AL_F0 = [[600, 523], [540, 525], [460, 522], [390, 520], [335, 528], [298, 555], [278, 610], [268, 700], [255, 800], [240, 900], [228, 1000], [212, 1100], [190, 1200], [168, 1280], [165, 1335], [188, 1388], [225, 1410], [290, 1416], [360, 1417], [430, 1418], [470, 1418]];
+const AL_F1 = [[0, 0], [520, 1418], [580, 1414], [640, 1400], [705, 1352], [750, 1285], [770, 1200], [762, 1110], [735, 1030], [690, 960], [630, 885], [585, 815], [535, 765], [485, 713], [425, 688], [350, 672], [295, 660], [266, 632], [274, 598], [310, 573], [380, 558], [460, 552], [540, 546], [620, 534], [705, 516]];
+function alcMan1() {
+  const f0 = bpts(AL_F0), a = f0[0], b = f0[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'A1', name: 'Entrada pela loja', tag: 'Opção 1', side: 'Descarga dentro da loja', diff: 3, unload: 'Dentro da loja',
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [{ rev: false, hold: 3.0, pts: f0 }],
+    steps: [
+      { sec: 0, f: 0, title: 'Rotunda', text: 'Sai da rotunda pela N361, sentido oeste, com o parque à tua esquerda.' },
+      { sec: 0, f: pmFrac(AL_F0, 298, 555), title: 'Rua da Liberdade', text: 'Vira à esquerda para a Rua da Liberdade e desce pelo lado oeste da loja.' },
+      { sec: 0, f: pmFrac(AL_F0, 165, 1335), title: 'Canto sudoeste', text: 'No canto vira à esquerda e alinha com a entrada do corredor de descarga, por baixo da loja.' },
+      { sec: 0, f: pmFrac(AL_F0, 225, 1410), title: 'Entrar na loja', text: 'Entra devagar, a direito: há pilares e a altura é limitada.' },
+      { sec: 0, f: 1, title: 'Parar na descarga', text: 'Pára na zona de descarga, dentro da loja. Trava e calça o veículo.' }
+    ],
+    cautions: ['Confirma a altura livre à entrada do corredor da loja.', 'Dentro da loja há pilares e pessoas: vai devagar e pára se perderes a referência.', 'Na Rua da Liberdade o espaço é estreito, com casas e carros do lado oeste.']
+  };
+}
+function alcMan2(sim1) {
+  const l = sim1.frames[sim1.frames.length - 1];
+  return {
+    id: 'A2', name: 'Saída pelo lado oposto', tag: 'Saída', side: 'Contorna a loja', diff: 2,
+    start: { x: l.x, y: l.y, thC: l.thC, thT: l.thT },
+    sections: [{ rev: false, hold: 0, pts: bpts(AL_F1) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Sair da descarga', text: 'Fecha as portas, confirma que não ficou ninguém ao lado do reboque e avança no mesmo sentido, até sair da loja pelo lado oposto.' },
+      { sec: 0, f: pmFrac(AL_F1, 750, 1285), title: 'Lado leste', text: 'À saída vira à esquerda e contorna a loja pelo lado leste, pelo parque.' },
+      { sec: 0, f: pmFrac(AL_F1, 630, 885), title: 'Parque norte', text: 'Sobe pelo parque e passa ao lado das coberturas, com folga.' },
+      { sec: 0, f: pmFrac(AL_F1, 266, 632), title: 'Canto noroeste', text: 'No canto noroeste vira à direita e segue pela N361.' },
+      { sec: 0, f: 1, title: 'Rotunda', text: 'Segue até à rotunda e sai. Cede a passagem.' }
+    ],
+    cautions: ['Há carros e peões no parque: segue devagar.', 'Cede a passagem na rotunda.']
+  };
+}
+function buildAlcSite(def) {
+  PX_O = [540, 750];
+  const m1 = alcMan1(), sim1 = simulate(m1.sections, m1.start), m2 = alcMan2(sim1), sim2 = simulate(m2.sections, m2.start);
+  const fin = (m, sim) => ({ ...m, sim, steps: m.steps.map(st => { const sc = sim.secs[st.sec]; return { ...st, s: sc.s0 + st.f * sc.len }; }) });
+  return { ...def, scene: alcScene(), mans: [fin(m1, sim1), fin(m2, sim2)] };
+}
+/* ===== Intermarché Minde: planta aproximada traçada a partir dos vídeos do motorista =====
+   Píxeis do vídeo (cx, cy); 1 px ≈ 0,2 m; origem em (540, 1000). */
+function mindScene() {
+  PX_O = [540, 1000];
+  const R = (k, pts, w) => ({ k, pts: bStrip(pts, w) });
+  const polys = [
+    R('road', [[0, 1312], [400, 1302], [800, 1285], [1080, 1250]], 72),
+    { k: 'yard', pts: bRect(715, 805, 865, 1320) }, { k: 'yard', pts: bRect(100, 560, 865, 880) }, { k: 'yard', pts: bRect(740, 1290, 850, 1440) }
+  ];
+  const boxes = [
+    bBox('store', 25, 875, 715, 1290, 8.5), bBox('door', 140, 872, 200, 876, 3.2, { z0: 0.05 }),
+    bBox('house', 0, 830, 110, 900, 6, { c: 1 }), 
+    bBox('house', 905, 990, 1080, 1130, 7, { c: 1 }), bBox('house', 920, 1150, 1080, 1260, 5, { c: 0 }), bBox('hvac', 868, 640, 884, 1260, 3)
+  ];
+  for (let y = 940; y <= 1100; y += 30) boxes.push(bBox('car', 718, y, 732, y + 14, 1.5, { c: (y / 30 | 0) % 4 }));
+  // painéis solares sobre estacionamento (carros ligeiros por baixo)
+  for (const [x0, y0, x1, y1] of [[180, 550, 800, 627], [345, 672, 725, 800]]) {
+    boxes.push(bBox('canopy', x0, y0, x1, y1, 0.8, { z0: 4.4 }));
+    for (let x = x0; x <= x1 - 4; x += (x1 - x0 - 4) / Math.round((x1 - x0) / 70)) for (const y of [y0, y1 - 4]) boxes.push(bBox('canopy', x, y, x + 4, y + 4, 4.4));
+    for (let x = x0 + 12; x < x1 - 20; x += 22) for (const y of [y0 + 10, y1 - 30]) boxes.push(bBox('car', x, y, x + 12, y + 20, 1.5, { c: (x / 22 | 0) % 4 }));
+  }
+  const L = (x, y, z, t) => { const q = bp([x, y]); return { x: q[0], y: q[1], z, t }; };
+  const labels = [L(330, 1100, 9, 'Intermarché'), L(170, 862, 3.8, 'Doca'), L(433, 1295, 0.5, 'N243')];
+  return { polys, lines: [], boxes, labels };
+}
+const MN_F0 = [[795, 1320], [795, 1250], [797, 1150], [793, 1050], [785, 960], [770, 890], [740, 852], [690, 838], [600, 837], [480, 837], [360, 837], [260, 837], [200, 837], [160, 832], [138, 790], [138, 735], [160, 690], [200, 662], [237, 648]];
+const MN_R1 = [[0, 0], [168, 690], [160, 740], [158, 790], [160, 835], [162, 852]];
+const MN_F2 = [[0, 0], [162, 690], [185, 665], [240, 648], [340, 650], [480, 650], [600, 650], [690, 655], [745, 690], [775, 760], [788, 850], [790, 950], [793, 1050], [795, 1150], [792, 1250], [795, 1320]];
+const MN_F3 = [[0, 0], [185, 735], [225, 705], [265, 730], [285, 790], [300, 825], [340, 838], [420, 838], [520, 838], [620, 838], [690, 838], [740, 852], [772, 892], [787, 960], [793, 1050], [795, 1150], [792, 1250], [795, 1320]];
+function mindMan1() {
+  const f0 = bpts(MN_F0), a = f0[0], b = f0[1], th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return {
+    id: 'M1', name: 'Entrada e descarga', tag: 'Opção 1', side: 'Volta pelo extremo oeste', diff: 3, unload: 'Plataforma do reboque',
+    start: { x: a[0], y: a[1], thC: th, thT: th },
+    sections: [{ rev: false, hold: 2.0, pts: f0 }, { rev: true, hold: 3.0, pts: bpts(MN_R1) }],
+    steps: [
+      { sec: 0, f: 0, title: 'N243', text: 'Entra no parque pela N243 e sobe pela rua do lado leste da loja.' },
+      { sec: 0, f: pmFrac(MN_F0, 770, 890), title: 'Esquina da loja', text: 'No topo vira à esquerda e segue pela rua entre a loja e o parque norte, com a loja à tua esquerda.' },
+      { sec: 0, f: pmFrac(MN_F0, 160, 832), title: 'Extremo oeste', text: 'No fim vira à direita e contorna para norte, aproveitando o espaço.' },
+      { sec: 0, f: 1, title: 'Posição', text: 'Pára com o conjunto virado a nordeste, alinhado para recuar até à doca.' },
+      { sec: 1, f: 0, title: 'Marcha-atrás', text: 'Recua em linha reta pelo lado oeste, em direção à doca no canto da loja.' },
+      { sec: 1, f: 0.92, title: 'Encostar à doca', text: 'Pára com a traseira junto à doca. Trava e calça o veículo.' }
+    ],
+    cautions: ['A rua entre a loja e a estrutura de claraboias é estreita: segue devagar.', 'Confirma o espaço no extremo oeste antes de recuar.', 'Cede a passagem à entrada pela N243.']
+  };
+}
+function mindMan2(sim1) {
+  const l = sim1.frames[sim1.frames.length - 1];
+  return {
+    id: 'M2', name: 'Saída pelo parque norte', tag: 'Saída 1', side: 'Volta ao parque', diff: 2,
+    start: { x: l.x, y: l.y, thC: l.thC, thT: l.thT },
+    sections: [{ rev: false, hold: 0, pts: bpts(MN_F2) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Sair da doca', text: 'Fecha as portas, confirma que não ficou ninguém ao lado do reboque e avança para norte.' },
+      { sec: 0, f: pmFrac(MN_F2, 240, 648), title: 'Parque norte', text: 'Vira à direita e segue entre o edifício norte e as claraboias, em direção a leste.' },
+      { sec: 0, f: pmFrac(MN_F2, 745, 690), title: 'Lado leste', text: 'No canto vira à direita e desce pela rua do lado leste da loja.' },
+      { sec: 0, f: 1, title: 'N243', text: 'Segue até à N243 e sai do parque. Cede a passagem.' }
+    ],
+    cautions: ['A passagem a norte é estreita: segue devagar.', 'Cede a passagem à saída para a N243.']
+  };
+}
+function mindMan3(sim1) {
+  const l = sim1.frames[sim1.frames.length - 1];
+  return {
+    id: 'M3', name: 'Saída pela rua da loja', tag: 'Saída 2', side: 'Junto à loja', diff: 2,
+    start: { x: l.x, y: l.y, thC: l.thC, thT: l.thT },
+    sections: [{ rev: false, hold: 0, pts: bpts(MN_F3) }],
+    steps: [
+      { sec: 0, f: 0, title: 'Sair da doca', text: 'Fecha as portas, confirma que não ficou ninguém ao lado do reboque e avança, virando já para a direita.' },
+      { sec: 0, f: pmFrac(MN_F3, 300, 825), title: 'Rua da loja', text: 'Contorna e entra na rua entre a loja e as claraboias, em direção a leste, com a loja à tua direita.' },
+      { sec: 0, f: pmFrac(MN_F3, 772, 892), title: 'Lado leste', text: 'No canto vira à direita e desce pela rua do lado leste da loja.' },
+      { sec: 0, f: 1, title: 'N243', text: 'Segue até à N243 e sai do parque. Cede a passagem.' }
+    ],
+    cautions: ['A rua entre a loja e as claraboias é estreita: segue devagar.', 'Cede a passagem à saída para a N243.']
+  };
+}
+function buildMindSite(def) {
+  PX_O = [540, 1000];
+  const m1 = mindMan1(), sim1 = simulate(m1.sections, m1.start), m2 = mindMan2(sim1), sim2 = simulate(m2.sections, m2.start), m3 = mindMan3(sim1), sim3 = simulate(m3.sections, m3.start);
+  const fin = (m, sim) => ({ ...m, sim, steps: m.steps.map(st => { const sc = sim.secs[st.sec]; return { ...st, s: sc.s0 + st.f * sc.len + (st.f === 0 && st.sec > 0 ? 0.05 : 0) }; }) });
+  return { ...def, scene: mindScene(), mans: [fin(m1, sim1), fin(m2, sim2), fin(m3, sim3)] };
+}
+
+
+/* ===== Vista 3D (canvas, projecção em perspectiva) ===== */
+const TOKENS = ['grass', 'road', 'yard', 'walk', 'island', 'mark', 'store', 'hvac', 'glass', 'door', 'fence', 'tree', 'trunk', 'house', 'car1', 'car2', 'car3', 'car4', 'pit', 'dock', 'cab', 'trailer', 'chassis', 'wheel'];
+const KIND_COL = { road: 'road', walk: 'walk', yard: 'yard', island: 'island', store: 'store', hvac: 'hvac', glass: 'glass', door: 'door', fence: 'fence', tree: 'tree', trunk: 'trunk', house: 'house', redroof: 'car2', canopy: 'hvac', pit: 'pit', dock: 'dock' };
+
+function parseHex(h) {
+  h = (h || '').trim();
+  if (h[0] !== '#') return [128, 128, 128];
+  if (h.length === 4) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+function readTheme() {
+  const cs = getComputedStyle(document.documentElement), T = {};
+  for (const k of TOKENS) T[k] = parseHex(cs.getPropertyValue('--s-' + k));
+  T.labelbg = cs.getPropertyValue('--s-labelbg').trim() || 'rgba(0,0,0,.75)';
+  T.labelfg = cs.getPropertyValue('--s-labelfg').trim() || '#fff';
+  T.route = cs.getPropertyValue('--route').trim() || '#e2560c';
+  T.font = cs.getPropertyValue('--font-b').trim() || 'sans-serif';
+  return T;
+}
+
+function createStage(canvas) {
+  const ctx = canvas.getContext('2d');
+  const S = {
+    w: 320, h: 240, dpr: 1, mode: 'drone', zoom: 1, userYaw: 0, s: 0, hold: 0, nextMark: 0,
+    playing: false, speed: 1, site: null, man: null, pose: null, step: -1, finished: false,
+    cam: { tx: 0, ty: 0, tz: 1.5, yaw: PI / 2, pitch: 0.84, dist: 46 }, onFrame: null, snap: true
+  };
+  let T = readTheme(), last = performance.now(), statics = [];
+  const rgb = (c, f = 1, a = 1) => 'rgba(' + Math.min(255, c[0] * f | 0) + ',' + Math.min(255, c[1] * f | 0) + ',' + Math.min(255, c[2] * f | 0) + ',' + a + ')';
+  const shade = n => 0.55 + 0.42 * Math.max(0, n[0] * -0.62 + n[1] * -0.78);
+
+  function setCam() {
+    const c = S.cam, cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+    const f = [Math.cos(c.yaw) * cp, Math.sin(c.yaw) * cp, -sp];
+    const r = [Math.sin(c.yaw), -Math.cos(c.yaw), 0];
+    const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    S.f = f; S.r = r; S.u = u;
+    S.pos = [c.tx - f[0] * c.dist, c.ty - f[1] * c.dist, c.tz - f[2] * c.dist];
+    S.focal = S.w * 0.95;
+  }
+  const toCam = (x, y, z) => {
+    const a = x - S.pos[0], b = y - S.pos[1], d = z - S.pos[2];
+    return [a * S.r[0] + b * S.r[1] + d * S.r[2], a * S.u[0] + b * S.u[1] + d * S.u[2], a * S.f[0] + b * S.f[1] + d * S.f[2]];
+  };
+  const scr = p => [S.w / 2 + S.focal * p[0] / p[2], S.h / 2 - S.focal * p[1] / p[2]];
+  const NEAR = 0.6;
+  function clipNear(pts) {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], ai = a[2] >= NEAR, bi = b[2] >= NEAR;
+      if (ai) out.push(a);
+      if (ai !== bi) { const t = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]); }
+    }
+    return out;
+  }
+  function poly(pts, z, fill, stroke, lw) {
+    const q = clipNear(pts.map(p => toCam(p[0], p[1], p[2] !== undefined ? p[2] : z)));
+    if (q.length < 3) return;
+    ctx.beginPath();
+    q.forEach((p, i) => { const s = scr(p); if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); });
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); }
+  }
+  function path(pts, z, style, width, dash) {
+    ctx.beginPath();
+    let pen = false;
+    for (const p of pts) {
+      const q = toCam(p[0], p[1], typeof z === 'function' ? z(p[0], p[1]) : z);
+      if (q[2] < NEAR) { pen = false; continue; }
+      const s = scr(q);
+      if (pen) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]);
+      pen = true;
+    }
+    ctx.strokeStyle = style; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  /* caixa orientada: {cx,cy,L,W,th,z0,z1} */
+  function drawBox(b, col, outline) {
+    const c = Math.cos(b.th), s = Math.sin(b.th), hl = b.L / 2, hw = b.W / 2;
+    const P = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([u, v]) => [b.cx + u * c - v * s, b.cy + u * s + v * c]);
+    for (let i = 0; i < 4; i++) {
+      const A = P[i], B = P[(i + 1) % 4], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(ex, ey) || 1;
+      const n = [ey / l, -ex / l], mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
+      if (n[0] * (S.pos[0] - mx) + n[1] * (S.pos[1] - my) <= 0) continue;
+      const f = rgb(col, shade(n));
+      poly([[A[0], A[1], b.z0], [B[0], B[1], b.z0], [B[0], B[1], b.z1], [A[0], A[1], b.z1]], 0, f, outline || f, outline ? 0.8 : 0.6);
+    }
+    if (S.pos[2] > b.z1) poly(P.map(p => [p[0], p[1], b.z1]), 0, rgb(col, 1.04), outline || rgb(col, 1.04), outline ? 0.8 : 0.6);
+  }
+  const aabb = b => ({ cx: b.x + b.w / 2, cy: b.y + b.d / 2, L: b.w, W: b.d, th: 0, z0: b.z0 || 0, z1: (b.z0 || 0) + b.h });
+  const nearDist = b => {
+    const nx = Math.max(b.x, Math.min(b.x + b.w, S.pos[0])), ny = Math.max(b.y, Math.min(b.y + b.d, S.pos[1]));
+    return Math.hypot(nx - S.pos[0], ny - S.pos[1]);
+  };
+  function colFor(b) {
+    if (b.k === 'car') return T['car' + (b.c + 1)];
+    if (b.k === 'house') { const f = 0.88 + 0.08 * b.c; return T.house.map(v => v * f); }
+    return T[KIND_COL[b.k]] || T.store;
+  }
+
+  function truckParts(p, off) {
+    const ct = Math.cos(p.thT), st = Math.sin(p.thT), cc = Math.cos(p.thC), sc = Math.sin(p.thC);
+    const onT = (u, v = 0) => [p.x + u * ct - v * st, p.y + u * st + v * ct];
+    const onC = (u, v = 0) => [p.x + u * cc - v * sc, p.y + u * sc + v * cc];
+    const bodies = [], wheels = [];
+    const mk = (pt, L, W, th, z0, z1, col, o) => { if (o === undefined) o = off ? off(pt[0], pt[1]) : 0; return { cx: pt[0], cy: pt[1], L, W, th, z0: z0 + o, z1: z1 + o, col }; };
+    const oT = off ? (off(...onT(-11)) + off(...onT(-6)) + off(...onT(0))) / 3 : 0;
+    bodies.push(mk(onT(-5.85), 13.5, 2.55, p.thT, 1.05, 4.05, T.trailer, oT));
+    bodies.push(mk(onT(-6.1), 10.8, 2.2, p.thT, 0.5, 1.05, T.chassis, oT));
+    for (const u of [-8.2, -9.6, -11.0]) for (const v of [-1.1, 1.1]) wheels.push(mk(onT(u, v), 1.05, 0.4, p.thT, 0, 1.05, T.wheel));
+    const oC = off ? off(...onC(0.95)) : 0;
+    bodies.push(mk(onC(0.95), 5.7, 2.3, p.thC, 0.5, 1.2, T.chassis, oC));
+    bodies.push(mk(onC(2.5), 2.6, 2.5, p.thC, 1.2, 3.5, T.cab, oC));
+    bodies.push(mk(onC(3.76), 0.14, 2.2, p.thC, 2.1, 3.2, T.door, oC));
+    for (const u of [2.6, -0.4, -1.55]) for (const v of [-1.1, 1.1]) wheels.push(mk(onC(u, v), 1.05, 0.4, p.thC, 0, 1.05, T.wheel));
+    return { bodies, wheels };
+  }
+  function footprint(b, dx, dy) {
+    const c = Math.cos(b.th), s = Math.sin(b.th), hl = b.L / 2, hw = b.W / 2;
+    return [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([u, v]) => [b.cx + u * c - v * s + dx, b.cy + u * s + v * c + dy]);
+  }
+
+  function render() {
+    setCam();
+    ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+    ctx.fillStyle = rgb(T.grass); ctx.fillRect(0, 0, S.w, S.h);
+    if (!S.site) return;
+    const sc = S.site.scene, man = S.man, pose = S.pose;
+    const off = sc.pitAt ? (x, y) => -sc.pitAt(x, y) : null;
+    for (const p of sc.polys) poly(p.pts, 0, rgb(T[KIND_COL[p.k]]));
+    if (sc.pit) {
+      const pt = sc.pit, rp = pt.ramp;
+      poly(pt.floor, -pt.depth, rgb(T.pit));
+      poly(rp, 0, rgb(T.pit, 1.12), rgb(T.pit, 0.8), 0.8);
+      const side = (a, b) => poly([[a[0], a[1], -pt.depth], [b[0], b[1], 0], [a[0], a[1], 0]], 0, rgb(T.dock, 0.92));
+      side(rp[0], rp[3]); side(rp[1], rp[2]);
+    }
+    for (const l of sc.lines) {
+      if (l.k === 'dash') path(l.pts, 0.02, rgb(T.mark, 1, 0.75), 1.4, [10, 10]);
+      else path(l.pts, 0.02, rgb(T.mark, 1, 0.45), 1);
+    }
+    // percurso
+    const R = man.route;
+    const segs = (pred, style, w) => {
+      let cur = [], rev = R[0].rev;
+      const flush = () => { if (cur.length > 1) path(cur, off ? (x, y) => 0.06 + off(x, y) : 0.06, style, w, rev ? [7, 6] : null); };
+      for (const r of R) {
+        if (!pred(r)) { flush(); cur = []; continue; }
+        if (r.rev !== rev) { flush(); cur = cur.length ? [cur[cur.length - 1]] : []; rev = r.rev; }
+        cur.push([r.x, r.y]);
+      }
+      flush();
+    };
+    segs(() => true, rgb(parseHex(T.route), 1, 0.38), 3);
+    segs(r => r.s <= S.s, T.route, 4.5);
+    // sombras
+    const sh = 'rgba(0,0,0,0.2)';
+    for (const b of statics) if (b.b.k === 'store' || b.b.k === 'house' || b.b.k === 'tree') {
+      const hgt = b.b.h + (b.b.z0 || 0), k = Math.min(hgt, 9) * 0.32;
+      poly(footprint(b.box, k * 0.85, -k * 0.7), 0.03, sh);
+    }
+    const tp = truckParts(pose, off);
+    for (const b of [tp.bodies[0], tp.bodies[2], tp.bodies[3]]) poly(footprint(b, 1.7, -1.4), 0.04, 'rgba(0,0,0,0.26)');
+    // objectos
+    const items = [];
+    for (const b of statics) items.push({ key: nearDist(b.b), draw: () => drawBox(b.box, b.col) });
+    const tk = Math.min(Math.hypot(pose.x - S.pos[0], pose.y - S.pos[1]), Math.hypot(tp.bodies[0].cx - S.pos[0], tp.bodies[0].cy - S.pos[1]), Math.hypot(tp.bodies[3].cx - S.pos[0], tp.bodies[3].cy - S.pos[1]));
+    items.push({
+      key: tk - 3, draw: () => {
+        const ol = 'rgba(0,0,0,0.38)';
+        for (const w of tp.wheels) drawBox(w, w.col);
+        const ordered = tp.bodies.slice().sort((a, b) => Math.hypot(b.cx - S.pos[0], b.cy - S.pos[1]) - Math.hypot(a.cx - S.pos[0], a.cy - S.pos[1]));
+        for (const b of ordered) drawBox(b, b.col, ol);
+      }
+    });
+    items.sort((a, b) => b.key - a.key);
+    for (const it of items) it.draw();
+    // etiquetas
+    ctx.font = '600 11px ' + T.font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const l of sc.labels) {
+      if (Math.hypot(l.x - S.cam.tx, l.y - S.cam.ty) > 95 && S.mode === 'drone') continue;
+      const q = toCam(l.x, l.y, l.z); if (q[2] < 2) continue;
+      const s = scr(q); if (s[0] < 10 || s[0] > S.w - 10 || s[1] < 10 || s[1] > S.h - 56) continue;
+      const tw = ctx.measureText(l.t).width + 12;
+      ctx.fillStyle = T.labelbg; ctx.fillRect(s[0] - tw / 2, s[1] - 9, tw, 18);
+      ctx.fillStyle = T.labelfg; ctx.fillText(l.t, s[0], s[1] + 0.5);
+    }
+  }
+
+  function goalCam() {
+    const p = S.pose;
+    if (S.mode === 'top') {
+      const f = S.man.fit;
+      return { tx: f.cx, ty: f.cy, tz: 0, yaw: PI / 2, pitch: 1.5, dist: Math.max(f.d(S.w, S.h), 30) / S.zoom };
+    }
+    const ct = Math.cos(p.thT), st = Math.sin(p.thT);
+    const travel = p.rev ? p.thC + PI : p.thC;
+    return { tx: p.x - 3 * ct, ty: p.y - 3 * st, tz: 1.5, yaw: travel, pitch: 0.86, dist: 44 / S.zoom, travel };
+  }
+  function stepCamera(dt) {
+    const g = goalCam(), c = S.cam;
+    if (S.snap) { Object.assign(c, g); c.yaw = g.yaw + S.userYaw; S.snap = false; return; }
+    const k = 1 - Math.exp(-dt * 4), ky = 1 - Math.exp(-dt * 1.7);
+    c.tx += (g.tx - c.tx) * k; c.ty += (g.ty - c.ty) * k; c.tz += (g.tz - c.tz) * k;
+    c.pitch += (g.pitch - c.pitch) * k; c.dist += (g.dist - c.dist) * k;
+    c.yaw = lerpAng(c.yaw, g.yaw + S.userYaw, S.mode === 'top' ? k : ky);
+  }
+
+  function activeStep() {
+    const st = S.man.steps; let a = 0;
+    for (let i = 0; i < st.length; i++) if (st[i].s <= S.s + 1e-6) a = i;
+    return a;
+  }
+  function tick(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
+    if (S.man && !document.hidden && S.visible !== false) {
+      const sim = S.man.sim;
+      if (S.playing) {
+        if (S.hold > 0) S.hold -= dt;
+        else {
+          const mk = sim.marks[S.nextMark], prev = S.nextMark ? sim.marks[S.nextMark - 1].s : 0;
+          let v = (S.pose && S.pose.rev ? 2.4 : 5.2) * S.speed;
+          if (mk) v *= 0.3 + 0.7 * Math.min(1, (mk.s - S.s) / 5);
+          v *= 0.45 + 0.55 * Math.min(1, (S.s - prev) / 4);
+          S.s += v * dt;
+          if (mk && S.s >= mk.s - 1e-3) {
+            S.s = mk.s; S.hold = mk.hold; S.nextMark++;
+            if (S.nextMark >= sim.marks.length) { S.playing = false; S.finished = true; }
+          }
+        }
+      }
+      S.pose = poseAt(sim, S.s);
+      stepCamera(dt);
+      render();
+      const stp = activeStep();
+      if (S.onFrame) S.onFrame({ s: S.s, total: sim.total, playing: S.playing, finished: S.finished, step: stp, stepChanged: stp !== S.step });
+      S.step = stp;
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    S.dpr = Math.min(2, window.devicePixelRatio || 1);
+    S.w = Math.max(200, r.width); S.h = Math.max(150, r.height);
+    canvas.width = Math.round(S.w * S.dpr); canvas.height = Math.round(S.h * S.dpr);
+  }
+  new ResizeObserver(resize).observe(canvas); resize();
+  const refreshTheme = () => { T = readTheme(); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refreshTheme);
+  new MutationObserver(refreshTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* orbitar com o dedo na horizontal; pinça / roda para ampliar */
+  const ptrs = new Map(); let pinch0 = 0, zoom0 = 1;
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = S.zoom; }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const p = ptrs.get(e.pointerId);
+    if (ptrs.size === 1) S.userYaw -= (e.clientX - p[0]) * 0.008;
+    ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; S.zoom = Math.max(0.5, Math.min(2.4, zoom0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0)); }
+  });
+  const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); S.zoom = Math.max(0.5, Math.min(2.4, S.zoom * (e.deltaY < 0 ? 1.1 : 0.9))); }, { passive: false });
+
+  const api = {
+    state: S,
+    load(site, man, opts = {}) {
+      S.site = site; S.man = man; S.userYaw = 0; S.zoom = 1; S.finished = false; S.step = -1;
+      if (!man.route) {
+        man.route = [];
+        man.sim.frames.forEach((f, i) => {
+          if (i % 3 && i !== man.sim.frames.length - 1) return;
+          man.route.push({ x: f.rev ? f.x - LH * Math.cos(f.thT) : f.x, y: f.rev ? f.y - LH * Math.sin(f.thT) : f.y, s: f.s, rev: f.rev });
+        });
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        man.sim.frames.forEach((f, i) => {
+          if (i % 4) return;
+          for (const [px, py] of [[f.x, f.y], [f.x + T_REAR * Math.cos(f.thT), f.y + T_REAR * Math.sin(f.thT)], [f.x + C_FRONT * Math.cos(f.thC), f.y + C_FRONT * Math.sin(f.thC)]]) {
+            x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+          }
+        });
+        const bw = x1 - x0 + 34, bh = (y1 - y0 + 34) / 0.84;
+        man.fit = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 - bh * 0.08, d: (w, h) => 0.95 * Math.max(bw, bh * w / h) };
+      }
+      statics = site.scene.boxes.map(b => ({ b, box: aabb(b), col: colFor(b) }));
+      api.seek(opts.at !== undefined ? opts.at : 0);
+      S.playing = !!opts.play; S.snap = true;
+    },
+    seek(s) {
+      const sim = S.man.sim;
+      S.s = Math.max(0, Math.min(sim.total, s)); S.hold = 0; S.finished = false;
+      S.nextMark = sim.marks.findIndex(m => m.s > S.s + 0.01);
+      if (S.nextMark < 0) S.nextMark = sim.marks.length;
+      S.pose = poseAt(sim, S.s);
+    },
+    toggle() {
+      if (!S.man) return;
+      if (S.playing) { S.playing = false; return; }
+      if (S.s >= S.man.sim.total - 0.05) { api.seek(0); S.snap = true; }
+      S.playing = true;
+    },
+    setMode(m) { S.mode = m; S.userYaw = 0; },
+    setSpeed(v) { S.speed = v; },
+    setVisible(v) { S.visible = v; if (!v) S.playing = false; },
+    refreshTheme
+  };
+  requestAnimationFrame(tick);
+  return api;
+}
+
+/* ===== Aplicação ===== */
+(function () {
+  const $ = s => document.querySelector(s);
+  const h = (tag, attrs, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+    return e;
+  };
+  const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const sites = SITES.map(buildSite);
+  const st = { view: 'inicio', siteId: sites[0].id, manId: null, communityId: null, q: '', approved: [], proposals: [], db: null, mod: false };
+  const stage = createStage($('#cv'));
+  const hero = createStage($('#heroCv'));
+
+  const ICON = {
+    play: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z" fill="currentColor"/></svg>',
+    pause: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h4v13H5zM11 3.5h4v13h-4z" fill="currentColor"/></svg>',
+    replay: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5a6.5 6.5 0 1 1-6.2 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M2.5 3.5v5h5z" fill="currentColor"/></svg>'
+  };
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3600);
+  }
+  const curSite = () => sites.find(s => s.id === st.siteId);
+  const curMan = () => { const s = curSite(); return s && (s.mans.find(m => m.id === st.manId) || s.mans[0]); };
+
+  /* ----- vistas ----- */
+  function showView(v) {
+    if (v === 'moderar' && !st.mod) v = 'locais';
+    st.view = v;
+    for (const n of ['inicio', 'locais', 'propor', 'moderar']) $('#v-' + n).hidden = n !== v;
+    document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v || (v === 'locais' && b.dataset.view === 'inicio'))));
+    stage.setVisible(v === 'locais' && !!curSite() && !st.communityId);
+    if (v === 'inicio') startHero(); else hero.setVisible(false);
+    try { if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v); } catch (e) { /* sem histórico */ }
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['inicio', 'locais', 'propor', 'moderar'].includes(v) && v !== st.view) showView(v); });
+
+  /* ----- pesquisa ----- */
+  function entries() {
+    const q = norm(st.q).trim();
+    const all = [
+      ...sites.map(s => ({ type: 'site', id: s.id, name: s.name, sub: s.town, hay: norm(s.name + ' ' + s.town + ' ' + s.address) })),
+      ...st.approved.filter(a => a.kind === 'local').map(a => ({ type: 'com', id: a.id, name: a.company || 'Local', sub: 'Comunidade', hay: norm((a.company || '') + ' ' + (a.address || '')) }))
+    ];
+    if (!q) return all;
+    const words = q.split(/\s+/);
+    return all.filter(e => words.every(w => e.hay.includes(w)));
+  }
+  function renderChips() {
+    const box = $('#chips'), list = entries();
+    box.replaceChildren(...list.map(e => h('button', {
+      type: 'button', class: 'chip', 'aria-pressed': String((e.type === 'site' && !st.communityId && e.id === st.siteId) || (e.type === 'com' && e.id === st.communityId)),
+      onclick: () => pick(e)
+    }, e.name.replace(/^Intermarché /, 'Intermarché '), h('small', {}, e.sub))));
+    const none = $('#noResults');
+    if (!list.length) {
+      none.hidden = false;
+      none.replaceChildren(document.createTextNode('Sem resultados para esta pesquisa. '), h('button', { type: 'button', class: 'btn ghost', style: 'min-height:40px;margin-left:6px', onclick: () => { $('#company').value = st.q; setKind('local'); showView('propor'); } }, 'Propor este local'));
+    } else none.hidden = true;
+    renderHome(list);
+  }
+  function renderHome(list) {
+    $('#homeList').replaceChildren(...list.map(e => {
+      const s = e.type === 'site' ? sites.find(x => x.id === e.id) : null;
+      const n = s ? s.mans.length + (s.mans.length === 1 ? ' manobra' : ' manobras') : 'Descrição de motorista';
+      return h('button', { type: 'button', class: 'place', onclick: () => pick(e) }, h('b', {}, e.name), h('span', {}, e.sub + ' · ' + n), h('span', { class: 'go', 'aria-hidden': 'true' }, '→'));
+    }));
+    const none = $('#homeNone');
+    $('#homeH').hidden = !list.length;
+    none.hidden = !!list.length;
+    if (!list.length) none.replaceChildren(document.createTextNode('Sem resultados para esta pesquisa. '), h('button', { type: 'button', class: 'btn ghost', style: 'min-height:40px;margin-left:6px', onclick: () => { $('#company').value = st.q; setKind('local'); showView('propor'); } }, 'Propor este local'));
+  }
+  function pick(e) {
+    if (e.type === 'site') { st.siteId = e.id; st.communityId = null; st.manId = null; }
+    else st.communityId = e.id;
+    showView('locais');
+    renderAll();
+    scrollTo(0, 0);
+  }
+  for (const id of ['#q', '#q0']) $(id).addEventListener('input', ev => { st.q = ev.target.value; $('#q').value = $('#q0').value = st.q; renderChips(); });
+  $('#q0').addEventListener('keydown', ev => { if (ev.key === 'Enter') { const l = entries(); if (l.length) pick(l[0]); } });
+  $('#btnHome').addEventListener('click', () => showView('inicio'));
+
+  /* ----- animação do início: recuo real para o cais, em ciclo ----- */
+  let heroLoaded = false, heroTimer = 0;
+  function startHero() {
+    const site = sites.find(s => s.id === 'monteredondo') || sites[0], man = site.mans[0];
+    if (!heroLoaded) { hero.load(site, man, { play: false, at: 0 }); hero.setSpeed(2); heroLoaded = true; }
+    hero.setVisible(true);
+    clearTimeout(heroTimer); heroTimer = 0;
+    hero.seek(reduce ? man.sim.total : Math.max(0, man.sim.marks[0].s - 40));
+    const S = hero.state; S.snap = true; S.finished = false; S.playing = !reduce;
+  }
+  hero.state.onFrame = f => {
+    if (f.finished && !heroTimer && !reduce) heroTimer = setTimeout(() => { heroTimer = 0; if (st.view === 'inicio') startHero(); }, 2800);
+  };
+
+  /* ----- detalhe ----- */
+  function startCurrent(auto) {
+    const site = curSite(), man = curMan();
+    if (!site || !man) return;
+    st.manId = man.id;
+    const visible = st.view === 'locais' && !st.communityId;
+    stage.load(site, man, { play: auto && !reduce && visible, at: reduce ? man.sim.marks[0].s : 0 });
+    stage.setVisible(visible);
+    lastIcon = '';
+    renderSteps(); syncPill(man, 0);
+  }
+  function renderAll() {
+    renderChips();
+    const com = st.communityId && st.approved.find(a => a.id === st.communityId);
+    $('#siteView').hidden = !!com;
+    $('#communityOnly').hidden = !com;
+    if (com) { stage.setVisible(false); renderCommunityOnly(com); return; }
+    const site = curSite(); if (!site) return;
+    stage.setVisible(st.view === 'locais');
+    $('#siteName').textContent = site.name;
+    $('#siteAddr').textContent = site.address;
+    $('#siteNote').textContent = site.note || 'Esquema ilustrativo com a morada real. Os pátios e as trajectórias são exemplos e não foram medidos no local.';
+    renderMans(site);
+    startCurrent(true);
+    renderMeta(); renderCautions(); renderCommunity();
+  }
+  function renderMans(site) {
+    $('#mans').replaceChildren(...site.mans.map(m => h('button', {
+      type: 'button', class: 'man', role: 'tab', 'aria-selected': String(m.id === (st.manId || site.mans[0].id)),
+      onclick: () => { st.manId = m.id; renderMans(site); startCurrent(true); renderMeta(); renderCautions(); }
+    }, h('b', {}, m.name), h('span', {}, m.tag + ' · ' + m.side))));
+  }
+  function renderMeta() {
+    const m = curMan();
+    $('#meta').replaceChildren(
+      h('span', {}, 'Conjunto até ', h('b', {}, '16,5 m')),
+      h('span', {}, 'Dificuldade', h('span', { class: 'dots', role: 'img', 'aria-label': m.diff + ' de 3' }, [1, 2, 3].map(i => h('i', { class: i <= m.diff ? 'on' : '' })))),
+      h('span', {}, h('b', {}, Math.round(m.sim.total)), ' m de percurso'));
+  }
+  function renderSteps() {
+    const m = curMan();
+    $('#steps').replaceChildren(...m.steps.map((s, i) => h('li', {}, h('button', {
+      type: 'button', class: 'step', 'data-i': i, onclick: () => { stage.seek(s.s); lastIcon = ''; }
+    }, h('span', { class: 'n' }, String(i + 1)), h('span', {}, h('b', {}, s.title), h('span', { class: 't' }, s.text))))));
+  }
+  function renderCautions() {
+    const m = curMan();
+    $('#cautions').replaceChildren(h('h3', {}, 'Atenção'), h('ul', {}, m.cautions.map(c => h('li', {}, c))));
+  }
+  function renderCommunity() {
+    const site = curSite();
+    const list = st.approved.filter(a => a.kind === 'manobra' && a.siteId === site.id);
+    const box = $('#community');
+    box.hidden = !list.length;
+    box.replaceChildren(...(list.length ? [h('h3', {}, 'Contributos de motoristas'), ...list.map(a => h('div', { class: 'contrib' }, h('small', {}, [a.side, a.length].filter(Boolean).join(' · ')), a.notes))] : []));
+  }
+  function renderCommunityOnly(a) {
+    $('#communityOnly').replaceChildren(
+      h('h2', {}, a.company || 'Local'), h('p', {}, a.address || ''),
+      h('p', { class: 'note' }, 'Sem animação 3D por enquanto. Descrição enviada por um motorista e aprovada por um moderador.'),
+      h('div', { class: 'card' }, h('p', {}, [a.side, a.length].filter(Boolean).join(' · ')), h('p', {}, a.notes || '')),
+      h('button', { type: 'button', class: 'btn ghost', onclick: () => { st.communityId = null; renderAll(); } }, 'Voltar aos locais'));
+  }
+
+  /* ----- controlos do palco ----- */
+  const btnPlay = $('#btnPlay'), scrub = $('#scrub'), pill = $('#pill');
+  let lastIcon = '', dragging = false;
+  btnPlay.addEventListener('click', () => { stage.toggle(); lastIcon = ''; });
+  scrub.addEventListener('pointerdown', () => { dragging = true; });
+  addEventListener('pointerup', () => { dragging = false; });
+  scrub.addEventListener('input', () => { const m = curMan(); stage.seek(scrub.value / 1000 * m.sim.total); lastIcon = ''; });
+  $('#mDrone').addEventListener('click', () => setMode('drone'));
+  $('#mTop').addEventListener('click', () => setMode('top'));
+  function setMode(m) {
+    stage.setMode(m);
+    $('#mDrone').setAttribute('aria-pressed', String(m === 'drone'));
+    $('#mTop').setAttribute('aria-pressed', String(m === 'top'));
+  }
+  const speeds = [1, 2, 0.5]; let si = 0;
+  $('#btnSpeed').addEventListener('click', () => { si = (si + 1) % speeds.length; stage.setSpeed(speeds[si]); $('#btnSpeed').textContent = speeds[si] + '×'; });
+  function syncPill(man, i) {
+    const s = man.steps[i];
+    pill.replaceChildren(document.createTextNode(s.title), h('span', {}, (i + 1) + '/' + man.steps.length));
+    pill.classList.toggle('rev', /Marcha-atrás|Recuo|Alinhar|Encostar/.test(s.title));
+  }
+  stage.state.onFrame = f => {
+    const st2 = stage.state, icon = f.finished ? 'replay' : f.playing ? 'pause' : 'play';
+    if (icon !== lastIcon) {
+      lastIcon = icon; btnPlay.innerHTML = ICON[icon];
+      btnPlay.setAttribute('aria-label', icon === 'play' ? 'Reproduzir' : icon === 'pause' ? 'Pausar' : 'Repetir');
+    }
+    if (!dragging) scrub.value = String(Math.round(f.s / f.total * 1000));
+    if (f.stepChanged) {
+      const m = st2.man; syncPill(m, f.step);
+      document.querySelectorAll('.step').forEach(b => b.classList.toggle('on', Number(b.dataset.i) === f.step));
+    }
+  };
+
+  /* ----- propostas ----- */
+  const form = $('#form');
+  function setKind(k) {
+    form.querySelector('input[name=kind][value=' + k + ']').checked = true;
+    $('#fSite').hidden = k !== 'manobra'; $('#fLocal').hidden = k !== 'local';
+  }
+  form.querySelectorAll('input[name=kind]').forEach(r => r.addEventListener('change', () => setKind(r.value)));
+  $('#site').replaceChildren(...sites.map(s => h('option', { value: s.id }, s.name)));
+  $('#btnPropose').addEventListener('click', () => { setKind('manobra'); $('#site').value = st.siteId; showView('propor'); });
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (!st.db) { toast('As propostas não estão disponíveis nesta vista.'); return; }
+    const fd = new FormData(form), kind = fd.get('kind');
+    const notes = String(fd.get('notes') || '').trim(), company = String(fd.get('company') || '').trim(), address = String(fd.get('address') || '').trim();
+    if (kind === 'local' && (company.length < 3 || address.length < 3)) { toast('Indica o nome e a morada do local.'); return; }
+    if (notes.length < 20) { toast('Descreve a manobra com pelo menos 20 caracteres.'); return; }
+    const siteId = String(fd.get('site') || '');
+    const base = kind === 'manobra' ? sites.find(s => s.id === siteId) : null;
+    const doc = {
+      kind, status: 'pendente', createdAt: new Date().toISOString(),
+      company: kind === 'local' ? company : base ? base.name : '', address: kind === 'local' ? address : base ? base.address : '',
+      siteId: kind === 'manobra' ? siteId : '', side: String(fd.get('side') || ''), length: String(fd.get('length') || ''), notes
+    };
+    $('#btnSend').disabled = true;
+    try {
+      await st.db.collection('proposals').add(doc);
+      form.reset(); setKind('local');
+      toast('Enviado. Fica pendente até um moderador aprovar.');
+    } catch (e) {
+      toast(e && e.code === 'invalid_argument' ? 'Não tens permissão para enviar propostas.' : 'Não foi possível enviar. Tenta outra vez.');
+    }
+    $('#btnSend').disabled = false;
+  });
+
+  function renderMod() {
+    const list = st.proposals.slice().sort((a, b) => (a.status === 'pendente' ? 0 : 1) - (b.status === 'pendente' ? 0 : 1) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    const pending = list.filter(p => p.status === 'pendente').length;
+    const badge = $('#modCount'); badge.hidden = !pending; badge.textContent = pending;
+    const box = $('#modList');
+    if (!list.length) { box.replaceChildren(h('p', { class: 'empty' }, 'Ainda não há propostas. Quando um motorista enviar uma, aparece aqui para aprovares.')); return; }
+    box.replaceChildren(...list.map(p => h('div', { class: 'card' },
+      h('h3', {}, p.company || 'Sem nome'),
+      h('div', {}, h('span', { class: 'tag' }, p.kind === 'local' ? 'Novo local' : 'Nova manobra'), h('span', { class: p.status === 'pendente' ? '' : 'st-' + p.status }, p.status === 'pendente' ? 'Pendente' : p.status === 'aprovada' ? 'Aprovada' : 'Rejeitada')),
+      p.address ? h('p', {}, p.address) : null,
+      h('p', {}, [p.side, p.length].filter(Boolean).join(' · ')),
+      h('p', {}, p.notes || ''),
+      p.status === 'pendente' ? h('div', { class: 'acts' },
+        h('button', { type: 'button', class: 'btn', onclick: () => decide(p, true) }, 'Aprovar'),
+        h('button', { type: 'button', class: 'btn bad', onclick: () => decide(p, false) }, 'Rejeitar')) : null)));
+  }
+  async function decide(p, ok) {
+    try {
+      if (ok) await st.db.doc('approved/' + p.id).set({ kind: p.kind, company: p.company || '', address: p.address || '', siteId: p.siteId || '', side: p.side || '', length: p.length || '', notes: p.notes || '', createdAt: p.createdAt || '', approvedAt: new Date().toISOString() });
+      await st.db.doc('proposals/' + p.id).update({ status: ok ? 'aprovada' : 'rejeitada' });
+      toast(ok ? 'Aprovada e publicada.' : 'Rejeitada.');
+    } catch (e) { toast('Não foi possível guardar a decisão. Tenta outra vez.'); }
+  }
+
+  async function initData() {
+    const claude = window.claude;
+    if (!claude || !claude.use) { $('#formNote').textContent = 'Nesta vista não é possível enviar propostas.'; return; }
+    let db = null, user = null;
+    try { db = await claude.use('db'); } catch (e) { db = null; }
+    try { user = await claude.use('user'); } catch (e) { user = null; }
+    st.db = db;
+    if (!db) { $('#formNote').textContent = 'Nesta vista não é possível enviar propostas.'; return; }
+    st.mod = !!(user && await user.canEdit());
+    document.querySelector('[data-view=moderar]').hidden = !st.mod;
+    db.collection('approved').onSnapshot(snap => {
+      st.approved = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (st.communityId && !st.approved.find(a => a.id === st.communityId)) st.communityId = null;
+      renderChips(); renderCommunity();
+      if (st.communityId) renderAll();
+    }, () => { });
+    if (st.mod) db.collection('proposals').onSnapshot(snap => {
+      st.proposals = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderMod();
+    }, () => { });
+    const v = location.hash.slice(1);
+    if (v === 'moderar' && st.mod) showView('moderar');
+  }
+
+  /* ----- arranque ----- */
+  renderAll();
+  const v0 = location.hash.slice(1);
+  showView(['inicio', 'locais', 'propor'].includes(v0) ? v0 : 'inicio');
+  initData();
+})();
+
+</script>
